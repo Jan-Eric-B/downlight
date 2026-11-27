@@ -5,7 +5,7 @@
 // headings fixture's lines are described in headings-fixture.ts.
 import { expect, vi } from "vitest";
 import headings from "../../core/tests/fixtures/headings.html?raw";
-import type { MenuEntry, WaitNote } from "./app";
+import type { Followed, MenuEntry, WaitNote } from "./app";
 import { startCommands } from "./commands";
 import { startFind } from "./find";
 import { startFullScreen } from "./full-screen";
@@ -83,6 +83,12 @@ export async function openOutlineWindow(): Promise<void> {
     stop_document: () => stopDocumentSample("stopped"),
     step_history: stepAsTheApp,
     forget_forward: forgetForwardAsTheApp,
+    // A link to a heading in the document, as the core's link resolution answers it: the heading
+    // named, whether or not the document has it.
+    follow_link: ({ target }): Followed => ({
+      kind: "scrollTo",
+      heading: target.slice(1),
+    }),
     show_document_menu: ({ entries }) => {
       menu = entries;
       return null;
@@ -186,6 +192,13 @@ export function flyout(): HTMLElement {
 
 export function isOpen(): boolean {
   return !flyout().hidden;
+}
+
+/** Whether Find's bar is open, as find.test.ts checks it: the bar is in the page, shown or hidden. */
+export function isFindBarOpen(): boolean {
+  const bar = document.querySelector<HTMLElement>(".find-bar");
+  if (!bar) throw new Error("The page has no find bar.");
+  return !bar.hidden;
 }
 
 export function filterBox(): HTMLInputElement {

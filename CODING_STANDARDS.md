@@ -18,7 +18,7 @@ The rules for Downlight's code that no tool checks. Formatting, lints and strict
 ## Responsiveness
 
 - The app's main thread stays free: file reads, rendering and watching run on background tasks, and their results come back as messages.
-- Work that grows with a document's size (rendering, Find, anchoring a reload) is measured on the 1 MB test document with the timing switch when it is added or changed.
+- Work that grows with a document's size (rendering, Find, anchoring a reload) is measured on the 1 MB test document with the timing switch when it is added or changed. Suspended until the end of the project (see `.scratch/backlog.txt`): until then, such work is built without measuring it.
 
 ## Errors
 

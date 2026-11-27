@@ -28,17 +28,19 @@ import { startTitleBar } from "./title-bar";
 import { startDocumentView } from "./view";
 
 const scriptStart = epochMs();
-// First, so every part of the page starts with the settings in the page's URL.
+// First: the parts below that read the settings as they start would throw before it
+// (`settingsNow`, `whenSettingsChange`).
 const hearingSettings = startSettings();
 startBackdrop();
-// Before the first paint, so a reader who chose Windows' accent color never sees amber first.
+// Before the first `await` below, where the page can first paint, so a reader who chose Windows'
+// accent color never sees amber first.
 startAccent();
 watchLongTasks();
-// Before the title bar draws Keep on top's button.
 startKeepOnTop();
 startFullScreen();
 startTitleBar();
-// After the title bar, whose gear it opens under.
+// After the title bar: `titleBarFlyout` gives the gear its `aria-haspopup`, `aria-controls` and
+// `aria-expanded` only as it starts.
 startSettingsFlyout();
 startCommands();
 startCleanCopy();
@@ -46,16 +48,20 @@ startTaggingDrags();
 startLinks();
 startSelectionCounts();
 startFind();
-// Before the page parts that read the list of headings: the heading jump keys, the Outline and the
-// overview ruler.
+// Before the overview ruler, whose first redraw of a document then has the list's first slice
+// (`startHeadings` says how).
 startHeadings();
 startHeadingJumps();
-// After the title bar, whose button it opens under.
+// After the title bar, as the settings flyout is: `titleBarFlyout` gives the Outline's button its
+// ARIA attributes only as it starts.
 startOutline();
-// After Find, whose matches it is to mark too (overview ruler ticket 03).
 startOverviewRuler();
-// Before the document view starts, so the first paint is at the zoom level and width already.
+// Before the document view starts: until then a layout change needs no landing, so the first
+// paint is at the zoom level and width already rather than wrapping anew after it.
 startLayout();
+// Every part above that listens with `whenDocumentShown` starts before the view, which tells a
+// listener only of the documents shown after it was added.
+//
 // The document view asks for its document only once the page hears the settings: the app holds a
 // change made before the first request and sends it on that request (ticket 16's review).
 await hearingSettings;

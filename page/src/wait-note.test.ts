@@ -593,8 +593,9 @@ test("a link from another window to a heading in the document in view stops the 
   expect(heading()).toBe("Lamplighter");
 });
 
-test("Esc with Find open closes Find first, whichever started first", async () => {
-  // Ticket 38's review: the view's Esc doesn't rely on Find's listener running before it.
+test("Esc with Find open closes Find first and leaves the document on its way", async () => {
+  // Ticket 38's review: Esc goes by Esc's order (esc.ts), Find before Stop, so Find is started
+  // after the view here and still takes the key first.
   const deliver = await loadingAnotherDocument();
   const stopFind = new AbortController();
   startFind(stopFind.signal);

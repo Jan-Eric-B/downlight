@@ -251,6 +251,20 @@ test("Esc closes the flyout and returns the focus to the gear, and leaves an ope
   expect(document.querySelector<HTMLElement>(".find-bar")?.hidden).toBe(false);
 });
 
+test("Esc closes the flyout with the focus outside it, and returns the focus to the gear", async () => {
+  await startPage();
+  await openWithTheGear();
+  // As a click on the flyout where nothing takes the focus, such as its padding, leaves it.
+  if (document.activeElement instanceof HTMLElement)
+    document.activeElement.blur();
+  expect(flyout().contains(document.activeElement)).toBe(false);
+
+  const event = press("Escape");
+  expect(event.defaultPrevented).toBe(true);
+  expect(isOpen()).toBe(false);
+  expect(document.activeElement).toBe(gear());
+});
+
 test("a click outside closes the flyout, and a click inside doesn't", async () => {
   await startPage();
   await openWithTheGear();

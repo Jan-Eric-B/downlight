@@ -5,8 +5,8 @@ import previousGlyph from "@fluentui/svg-icons/icons/arrow_up_16_regular.svg?raw
 import closeGlyph from "@fluentui/svg-icons/icons/dismiss_16_regular.svg?raw";
 import { isInline, TextWalk, type TextReader } from "./document-text";
 import { foldCase, foldText } from "./fold";
+import { opening, takeEsc } from "./esc";
 import { iconButton } from "./icon-button";
-import { closeOutline, isOutlineOpen } from "./outline";
 import {
   atOrAfterReadingPosition,
   openSectionsAround,
@@ -253,8 +253,7 @@ class Find {
   }
 
   open(): void {
-    // Typing goes to the find box, not the Outline's filter (Outline ticket 02).
-    closeOutline();
+    opening("find");
     const wasOpen = this.isOpen;
     this.bar.hidden = false;
     this.box.focus();
@@ -466,14 +465,6 @@ export function openFind(): void {
 }
 
 /**
- * Whether the find bar is open: Esc closes it before Esc stops a document on its way
- * (`startDocumentView`), whichever of their listeners runs first.
- */
-export function isFindOpen(): boolean {
-  return find?.isOpen ?? false;
-}
-
-/**
  * F3: the next match, wrapping at the end, or Find while the bar is closed. The command always
  * takes the key, so WebView2's own find never shows.
  */
@@ -563,22 +554,17 @@ export function startFind(signal?: AbortSignal): void {
     },
     { signal },
   );
-  // Esc closes the open bar wherever the focus is. It isn't a command: it does something only
-  // while the bar is open, and otherwise stays with the page. An Esc that cancels an IME's
-  // composition stays with the IME. The open Outline comes before it in Esc's order (Outline
-  // ticket 05): whichever of the two listeners runs first, this one defers to the Outline while
-  // it is open or has taken the key.
-  addEventListener(
-    "keydown",
-    (event) => {
-      if (event.key !== "Escape" || !started.isOpen || event.isComposing)
-        return;
-      if (event.ctrlKey || event.altKey || event.metaKey) return;
-      if (event.defaultPrevented || isOutlineOpen()) return;
-      event.preventDefault();
-      started.close();
+  // Esc closes the open bar wherever the focus is, in its place in Esc's order (esc.ts). It isn't
+  // a command: it does something only while the bar is open, and otherwise goes on down the order.
+  takeEsc(
+    "find",
+    {
+      takesEsc: () => started.isOpen,
+      esc: () => {
+        started.close();
+      },
     },
-    { signal },
+    signal,
   );
 
   const stopListening = whenDocumentShown(({ view }) => {

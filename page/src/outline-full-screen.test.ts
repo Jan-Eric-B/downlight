@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { isFindOpen } from "./find";
 import {
   closeOutlineWindow,
   ctrlShiftO,
   filterBox,
   flyout,
   isFullScreenNow,
+  isFindBarOpen,
   isOpen,
   openOutlineWindow,
   outlineButton,
@@ -152,17 +152,17 @@ test("Esc with the Outline and Find open closes only the Outline, and the next E
   await showInFullScreen();
   press("f", { ctrlKey: true, code: "KeyF" });
   ctrlShiftO();
-  expect(isFindOpen()).toBe(true);
+  expect(isFindBarOpen()).toBe(true);
 
   press("Escape");
   await settle();
   expect(isOpen()).toBe(false);
-  expect(isFindOpen()).toBe(true);
+  expect(isFindBarOpen()).toBe(true);
   expect(isFullScreenNow()).toBe(true);
 
   press("Escape");
   await settle();
-  expect(isFindOpen()).toBe(false);
+  expect(isFindBarOpen()).toBe(false);
   expect(isFullScreenNow()).toBe(true);
 });
 
@@ -208,7 +208,7 @@ test("Esc with the Outline open and the focus outside it still closes only the O
   await settle();
   expect(event.defaultPrevented).toBe(true);
   expect(isOpen()).toBe(false);
-  expect(isFindOpen()).toBe(true);
+  expect(isFindBarOpen()).toBe(true);
   expect(isFullScreenNow()).toBe(true);
 });
 
@@ -222,7 +222,7 @@ test("Esc with the Outline open and its filter box disabled closes only the Outl
   press("Escape");
   await settle();
   expect(isOpen()).toBe(false);
-  expect(isFindOpen()).toBe(true);
+  expect(isFindBarOpen()).toBe(true);
   expect(isFullScreenNow()).toBe(true);
 });
 

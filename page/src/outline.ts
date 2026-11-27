@@ -17,11 +17,11 @@
 //
 // The button is the `outline` command's (commands.ts), which only toggles the flyout. It is a
 // title bar flyout (title-bar-flyout.ts), as the settings flyout is: that module places it under
-// the button, sets the button's `aria-expanded`, closes it on a pointer down outside, keeps it
-// and the settings flyout from being open together, and tells the title bar that one is open, so
-// the bar stays in view in full screen (Outline ticket 05). Find closes it as it opens. Its own
-// Esc goes before Find's, Stop's and full screen's, which ask whether it is open (Outline ticket
-// 05), and so does where the focus goes as it closes (story 14).
+// the button, sets the button's `aria-expanded`, closes it on a pointer down outside, gives it its
+// place in Esc's order (esc.ts), which says that it and the settings flyout are never open
+// together and that Find closes it as it opens, and tells the title bar that one is open, so the
+// bar stays in view in full screen (Outline ticket 05). Esc closes it wherever the focus is,
+// before Find, Stop and full screen. Where the focus goes as it closes is its own (story 14).
 //
 // It always lists the document the reader is reading, or says why it lists nothing (Outline
 // ticket 04): a reload keeps it open with its filter and its selected heading, by its id; another
@@ -36,6 +36,7 @@ import {
   type DocumentHeading,
   type HeadingList,
 } from "./headings";
+import { pageId } from "./page-id";
 import { readingBlock, type ScrolledView } from "./reading-position";
 import { titleBarFlyout, type TitleBarFlyout } from "./title-bar-flyout";
 import {
@@ -59,9 +60,9 @@ const ROW_HEIGHT_PROPERTY = "--outline-row-height";
 /** The rows kept as elements beyond each edge of the list's view, so a short scroll shows rows. */
 const MARGIN_ROWS = 10;
 
-const FLYOUT_ID = "outline";
-const LIST_ID = "outline-list";
-const ROW_ID_PREFIX = "outline-row-";
+const FLYOUT_ID = pageId("outline");
+const LIST_ID = pageId("outline-list");
+const ROW_ID_PREFIX = pageId("outline-row-");
 
 /** Puts the focus in the document, so the keys scroll it again, without scrolling it. */
 function focusDocument(): void {
@@ -604,45 +605,15 @@ export function toggleOutline(): void {
   outline?.flyout.toggle();
 }
 
-/** Closes the Outline, if it is open, leaving the focus to Find, which takes it as it opens. */
-export function closeOutline(): void {
-  outline?.close(false);
-}
-
-/**
- * Whether the Outline is open, for Esc's order, whose later listeners (Find, Stop and full
- * screen) defer to it (Outline ticket 05). False before `startOutline`.
- */
-export function isOutlineOpen(): boolean {
-  return outline?.isOpen ?? false;
-}
-
 /**
  * Draws the Outline, closed, and keeps it in step with the shown document. After the title bar,
- * whose button it opens under, and `startHeadings`, whose list it reads. The signal removes it
+ * whose button `titleBarFlyout` gives its ARIA attributes only as it starts. The signal removes it
  * again, for the tests.
  */
 export function startOutline(signal?: AbortSignal): void {
   const started = new Outline(signal);
   outline = started;
   const { element, list } = started;
-
-  // Esc closes the Outline, and only the Outline, first in Esc's order, in the settings flyout's
-  // place (the two are never open together; Outline ticket 05). It listens on the window, as
-  // Find's, Stop's and full screen's Esc do, so it closes the Outline wherever the focus is; those
-  // three defer to the open Outline, or to the key it took, whichever listener runs first. An
-  // Esc that cancels an IME's composition in the box stays with the IME.
-  addEventListener(
-    "keydown",
-    (event) => {
-      if (event.key !== "Escape" || !started.isOpen || event.isComposing)
-        return;
-      if (event.ctrlKey || event.altKey || event.metaKey) return;
-      event.preventDefault();
-      started.close(true);
-    },
-    { signal },
-  );
 
   element.addEventListener(
     "keydown",
