@@ -5,13 +5,14 @@
 // the settings as every window hears them (`whenSettingsChange`), so a change from another window
 // shows here too.
 //
-// The gear is the `settings` command's button (commands.ts), which only toggles the flyout. It is
-// a title bar flyout (title-bar-flyout.ts), which places it under the gear, sets the gear's open
-// state, `aria-expanded`, on the button found by its command, so the command table doesn't
-// refresh it and neither module imports the other's internals (the review of window design
-// tickets 04 to 07), closes it on a pointer down outside and as the Outline opens, and tells the
-// title bar and full screen's Esc that it is open. What is its own here: its controls, its Esc
-// and Tab, and the focus, which goes to the gear when the reader closes it.
+// The gear is the `settings` command's button (commands.ts), which only toggles the flyout. The
+// flyout is a title bar flyout (title-bar-flyout.ts), which places it under the gear, closes it on
+// a pointer down outside and as the Outline opens, gives it its place first in Esc's order
+// (esc.ts), so Esc closes it wherever the focus is, and tells the title bar that it is open. The
+// gear's open state, `aria-expanded`, is set there on the button found by its command, so the
+// command table doesn't refresh it and neither module imports the other's internals (the review
+// of window design tickets 04 to 07). What is its own here: its controls, its Tab, and the focus,
+// which goes to the gear when the reader closes it.
 import {
   ACCENT_COLORS,
   askApp,
@@ -26,6 +27,7 @@ import {
 } from "./app";
 import { chooseEditor } from "./edit";
 import { showingWhy } from "./notice";
+import { pageId } from "./page-id";
 import { changeSetting, settingsNow, whenSettingsChange } from "./settings";
 import { titleBarFlyout, type TitleBarFlyout } from "./title-bar-flyout";
 
@@ -50,7 +52,7 @@ const ACCENT_COLOR_LABELS: Record<AccentColor, string> = {
 /** Why Backdrop is disabled where the OS shows no backdrop, as on Windows 10. */
 const NO_BACKDROP_REASON = "A backdrop needs Windows 11.";
 
-const FLYOUT_ID = "settings-flyout";
+const FLYOUT_ID = pageId("settings-flyout");
 
 /** A choice of a group: a radio button with its label around it. */
 function radio(
@@ -230,7 +232,8 @@ export function toggleSettingsFlyout(): void {
 
 /**
  * Draws the settings flyout, closed, and keeps it in step with the settings. After
- * `startSettings` and the title bar, whose gear it opens under. The signal removes it again, for
+ * `startSettings`, which `settingsNow` needs as it draws, and the title bar, whose gear
+ * `titleBarFlyout` gives its ARIA attributes only as it starts. The signal removes it again, for
  * the tests.
  */
 export function startSettingsFlyout(signal?: AbortSignal): void {
@@ -306,18 +309,10 @@ export function startSettingsFlyout(signal?: AbortSignal): void {
   );
   flyout = opened;
 
-  // Esc closes the flyout, and only the flyout, while the focus is inside it, unlike the Outline's,
-  // which listens on the window (Outline ticket 05): Find's Esc listens on the window.
   element.addEventListener(
     "keydown",
     (event) => {
       if (event.ctrlKey || event.altKey || event.metaKey) return;
-      if (event.key === "Escape" && !event.isComposing) {
-        event.preventDefault();
-        event.stopPropagation();
-        opened.close(true);
-        return;
-      }
       if (event.key !== "Tab") return;
       // The focus stays inside while the flyout is open, wrapping at either end.
       event.preventDefault();

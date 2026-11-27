@@ -104,8 +104,8 @@ export function goToPreviousHeading(): void {
 }
 
 /**
- * Starts the heading jump keys, which follow the view's documents. After `startHeadings`, whose
- * list they read. The signal stops them, for the tests.
+ * Starts the heading jump keys, which follow the view's documents and read the list of headings
+ * only as a key is pressed. The signal stops them, for the tests.
  */
 export function startHeadingJumps(signal?: AbortSignal): void {
   const started = new HeadingJumps();

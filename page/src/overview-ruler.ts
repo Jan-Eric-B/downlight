@@ -76,13 +76,13 @@ interface DrawnStrip {
 }
 
 /**
- * Starts the overview ruler, after Find and `startSettings`: its strip, hidden while the settings
- * have it off and until a document that scrolls is shown, and redrawn, at most once per frame,
- * whenever the document, its headings, Find's matches, or the size of the scroller or anything in
- * it changes; a step of Find only moves the current match's mark. A click on a heading's mark goes
- * to the heading as a heading link does (ticket 04), and one on a match's mark makes that match
- * current through Find (ticket 03); hovering a heading's mark names its headings. The signal stops
- * it, for the tests.
+ * Starts the overview ruler, after `startSettings` and `startHeadings` (which says why): its
+ * strip, hidden while the settings have it off and until a document that scrolls is shown, and
+ * redrawn, at most once per frame, whenever the document, its headings, Find's matches, or the
+ * size of the scroller or anything in it changes; a step of Find only moves the current match's
+ * mark. A click on a heading's mark goes to the heading as a heading link does (ticket 04), and
+ * one on a match's mark makes that match current through Find (ticket 03); hovering a heading's
+ * mark names its headings. The signal stops it, for the tests.
  */
 export function startOverviewRuler(signal?: AbortSignal): void {
   const strip = document.createElement("div");

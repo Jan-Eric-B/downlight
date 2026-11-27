@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { isFindOpen } from "./find";
 import { HEADINGS_RAW_HTML } from "./headings-fixture";
+import { startLinks } from "./links";
 import { OUTLINE_ROW_HEIGHT } from "./outline";
 import {
   closeOutlineWindow,
@@ -8,6 +8,7 @@ import {
   filterBox,
   FIXTURE_ROWS,
   flyout,
+  isFindBarOpen,
   isOpen,
   lastMenu,
   layOutWithList,
@@ -494,35 +495,66 @@ test("a click on a row goes to its heading and closes the Outline, each of two h
   expect(scrolledTo().at(-1)).toBe("wicks");
 });
 
-test("a heading whose id is also one of the page's own, as the Outline's and the settings flyout's are, is gone to", async () => {
+test("a link to the id of the page's own Outline scrolls to nothing, as no element of the document can have that id", async () => {
+  readInTurn(() =>
+    Promise.resolve(
+      [
+        '<p data-sourcepos="1:1-1:34"><a href="#downlight:outline">The Outline</a></p>',
+        // The core drops a raw HTML id that starts with the page's prefix, so this one has none.
+        '<div data-sourcepos="3:1-3:30">A raw element made to look like the Outline</div>',
+      ].join("\n"),
+    ),
+  );
+  await showAt(1);
+  const stopLinks = new AbortController();
+  startLinks(stopLinks.signal);
+  const scrolledTo = spyOnHeadingScrolls();
+  const outlineElement = document.getElementById(flyout().id);
+  expect(outlineElement?.id).toBe("downlight:outline");
+
+  document
+    .querySelector<HTMLAnchorElement>(`${DOCUMENT_VIEW_SELECTOR} a`)
+    ?.click();
+  await vi.waitFor(() => {
+    expect(askedOfTheApp()).toContain("follow_link");
+  });
+  await settle();
+  stopLinks.abort();
+
+  expect(scrolledTo()).toEqual([]);
+  expect(canStepThroughHistory("back")).toBe(false);
+});
+
+test("with headings named like the page's own elements, the title bar buttons' controls and the filter box's selected row name the page's elements alone, outside the document view", async () => {
   readInTurn(() =>
     Promise.resolve(
       [
         '<h2 id="outline" data-sourcepos="1:1-1:10">Outline</h2>',
         '<h2 id="outline-list" data-sourcepos="3:1-3:15">Outline list</h2>',
-        '<h2 id="settings-flyout" data-sourcepos="5:1-5:17">Settings flyout</h2>',
+        '<h2 id="outline-row-0" data-sourcepos="5:1-5:16">Outline row 0</h2>',
+        '<h2 id="settings-flyout" data-sourcepos="7:1-7:17">Settings flyout</h2>',
       ].join("\n"),
     ),
   );
   await showAt(1);
-  const scrolls = vi
-    .spyOn(Element.prototype, "scrollIntoView")
-    .mockImplementation(() => {});
-  const scrolledElements = () => scrolls.mock.contexts as Element[];
-  for (const [name, id] of [
-    ["Outline", "outline"],
-    ["Outline list", "outline-list"],
-    ["Settings flyout", "settings-flyout"],
-  ] as const) {
-    ctrlShiftO();
-    rowNamed(`${name}, level 2`).click();
-    await landed();
-    const scrolledElement = scrolledElements().at(-1);
-    expect(scrolledElement?.id, name).toBe(id);
+  ctrlShiftO();
+  const references = [
+    ...[...document.querySelectorAll(".title-bar [aria-controls]")].map(
+      (button) => button.getAttribute("aria-controls"),
+    ),
+    filterBox().getAttribute("aria-controls"),
+    filterBox().getAttribute("aria-activedescendant"),
+  ];
+  expect(references).toHaveLength(4);
+  for (const reference of references) {
+    const named = [...document.querySelectorAll("[id]")].filter(
+      (element) => element.id === reference,
+    );
+    expect(named, String(reference)).toHaveLength(1);
     expect(
-      scrolledElement?.closest(DOCUMENT_VIEW_SELECTOR),
-      name,
-    ).not.toBeNull();
+      named[0]?.closest(DOCUMENT_VIEW_SELECTOR),
+      String(reference),
+    ).toBeNull();
   }
 });
 
@@ -634,7 +666,7 @@ test("opening Find closes the Outline", async () => {
   ctrlShiftO();
   press("f", { ctrlKey: true, code: "KeyF" });
   expect(isOpen()).toBe(false);
-  expect(isFindOpen()).toBe(true);
+  expect(isFindBarOpen()).toBe(true);
   expect(document.activeElement?.closest(".find-bar")).not.toBeNull();
 });
 
@@ -644,7 +676,7 @@ test("Esc with the Outline open closes only the Outline, and leaves an open find
   ctrlShiftO();
   press("Escape");
   expect(isOpen()).toBe(false);
-  expect(isFindOpen()).toBe(true);
+  expect(isFindBarOpen()).toBe(true);
 });
 
 // A long list.

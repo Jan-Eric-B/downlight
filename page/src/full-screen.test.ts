@@ -301,12 +301,12 @@ test("Esc with the settings flyout open closes only the flyout", async () => {
   expect(checkedInMenu()).toBe(true);
 });
 
-test("Esc with the settings flyout open and the focus outside it leaves full screen alone", async () => {
+test("Esc with the settings flyout open and the focus outside it closes only the flyout", async () => {
   startSettingsFlyout(stop.signal);
   await goFullScreen();
   press({ key: ",", code: "Comma", ctrlKey: true });
   // A click on the flyout where nothing takes the focus, such as its padding, leaves the flyout
-  // open and takes the focus out of it, so the flyout's own Esc doesn't hear the next one.
+  // open and takes the focus out of it; Esc closes the flyout wherever the focus is.
   settingsFlyout()?.dispatchEvent(
     new PointerEvent("pointerdown", { bubbles: true }),
   );
@@ -317,6 +317,7 @@ test("Esc with the settings flyout open and the focus outside it leaves full scr
 
   pressEsc();
   await settle();
+  expect(settingsFlyout()?.hidden).toBe(true);
   expect(switches()).toBe(1);
   expect(checkedInMenu()).toBe(true);
 });

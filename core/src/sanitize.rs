@@ -76,6 +76,12 @@ const GENERIC_ATTRIBUTES: &[&str] = &[
     "width",
 ];
 
+/// The start of every id the page gives its own elements (`PAGE_ID_PREFIX` in page/src/page-id.ts),
+/// so that no element of a document shares an id with one of them: a heading's anchor never holds
+/// `:`, since comrak's anchorizer keeps only letters, marks, numbers, connectors and `-`, and a raw
+/// HTML id that starts with it is dropped (page architecture ticket 01).
+const PAGE_ID_PREFIX: &str = "downlight:";
+
 /// Attributes allowed on one element only.
 const TAG_ATTRIBUTES: &[(&str, &[&str])] = &[
     (
@@ -466,6 +472,7 @@ pub(crate) fn sanitize<F: FileSystem + Send + Sync + 'static>(
                 ("img", "src") => images.source(value).map(Cow::Owned),
                 ("source", "srcset") => images.srcset(value).map(Cow::Owned),
                 (_, "class") => allowed_classes(element, value),
+                (_, "id") if value.starts_with(PAGE_ID_PREFIX) => None,
                 _ => Some(value.into()),
             },
         )
@@ -898,5 +905,20 @@ mod tests {
             let html = html_of(&format!("[Link]({target})\n"));
             assert!(html.contains("<a>Link</a>"), "{target}: {html}");
         }
+    }
+
+    #[test]
+    fn raw_html_loses_an_id_in_the_pages_namespace() {
+        let html = html_of(
+            "<div id=\"downlight:outline\">Text</div>\n\n<p><span id=\"kept\">Kept</span></p>\n",
+        );
+        assert!(!html.contains("downlight:"), "{html}");
+        assert!(html.contains(r#"<span id="kept">"#), "{html}");
+    }
+
+    #[test]
+    fn a_heading_named_like_a_page_element_keeps_its_anchor() {
+        let html = html_of("## Outline\n");
+        assert!(html.contains(r#"id="outline""#), "{html}");
     }
 }

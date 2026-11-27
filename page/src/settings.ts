@@ -23,10 +23,11 @@ let current: PageSettings | undefined;
 
 /**
  * Starts hearing the settings: the snapshot in the page's URL now, and each one the app sends
- * after. Before the page's other parts start, so each of them starts with the settings. Resolves
- * once the page hears the app's `settings` messages: the app holds a change made before the page
- * first asks for its document and sends it then (`Documents::page_hears_settings` in
- * `app/src/documents.rs`), so the page asks only after this (`main.ts`).
+ * after. Before every part of the page that reads the settings as it starts, as `settingsNow` and
+ * `whenSettingsChange` throw before it. Resolves once the page hears the app's `settings`
+ * messages: the app holds a change made before the page first asks for its document and sends it
+ * then (`Documents::page_hears_settings` in `app/src/documents.rs`), so the page asks only after
+ * this (`main.ts`).
  */
 export function startSettings(): Promise<void> {
   current = firstSettings();

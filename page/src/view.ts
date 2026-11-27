@@ -11,11 +11,10 @@ import {
   type Steps,
 } from "./app";
 import { addCopyButtons } from "./copy";
-import { isFindOpen } from "./find";
+import { takeEsc } from "./esc";
 import { WindowHistory, type Line } from "./history";
 import { noticeContent, showingWhy, showNotice } from "./notice";
 import { open } from "./open";
-import { isOutlineOpen } from "./outline";
 import {
   afterNextFrame,
   lineToEditAt,
@@ -87,19 +86,14 @@ export const SCROLLER_SELECTOR = ".view-scroller";
 
 /**
  * The element of the shown document whose id is `heading`, or else the anchor with that name, as
- * a browser finds a URL's fragment. Only the document is searched, never the page's own elements.
+ * a browser finds a URL's fragment. Only the document is searched, never the page's own elements,
+ * whose ids no element of the document shares (`pageId` in page-id.ts).
  */
 function headingTarget(heading: string): Element | undefined {
   const view = document.querySelector(DOCUMENT_VIEW_SELECTOR);
   if (!view) return undefined;
   const byId = document.getElementById(heading);
   if (byId && view.contains(byId)) return byId;
-  // The core gives headings ids as they are, so a heading such as "Outline" can share its id with
-  // one of the page's own elements, which the page's lookup finds first: the view is searched
-  // then. By the ids themselves rather than a selector, which would need the heading escaped.
-  if (byId)
-    for (const element of view.querySelectorAll("[id]"))
-      if (element.id === heading) return element;
   return [...document.getElementsByName(heading)].find(
     (element) => element.localName === "a" && view.contains(element),
   );
@@ -177,7 +171,9 @@ const shownListeners = new Set<ShownListener>();
  * position, and when the window shows no document or why it can't show one. A request that
  * replaced the content but was then overtaken leaves the call to the request that overtook it,
  * which makes it even if it fails, so a replaced view is always heard of, once the last request
- * ends. This is the one hook for that. Returns a function that removes the listener.
+ * ends. This is the one hook for that. A listener isn't told of the content already in view, so
+ * the parts that listen start before the view does (`main.ts`). Returns a function that removes
+ * the listener.
  */
 export function whenDocumentShown(listener: ShownListener): () => void {
   shownListeners.add(listener);
@@ -197,7 +193,6 @@ interface StartedView {
   visitHeading: (heading: string | null) => Promise<void>;
   jumpToHeading: (heading: string) => Promise<void>;
   keepReadingPosition: (change: () => void) => Promise<void>;
-  canStop: () => boolean;
 }
 
 /** The started view, until a view starts. */
@@ -285,15 +280,6 @@ export function keepReadingPosition(change: () => void): Promise<void> {
   if (theView) return theView.keepReadingPosition(change);
   change();
   return Promise.resolve();
-}
-
-/**
- * Whether the reader can Stop now (ticket 38): while the wait note shows a document on its way,
- * and not once it says "Laying out". For Esc's order, whose later listeners defer to Stop (full
- * screen ticket 02). False until the view has started.
- */
-export function canStop(): boolean {
-  return theView?.canStop() ?? false;
 }
 
 /**
@@ -576,8 +562,8 @@ function keepTheKeysOn(scroller: HTMLElement): void {
  * (ticket 31), unless the app says it is a reload, which keeps the document in view untouched.
  * The note's Stop, and Esc, stop the document on its way (ticket 38), and so does the app's word
  * that the reader asked for the document in view meanwhile. `scriptStart` is when the page's
- * script started, for the first paint report; `signal` stops the view's Esc, as the tests do
- * after each test.
+ * script started, for the first paint report; `signal` takes Stop out of Esc's order, as the tests
+ * do after each test.
  */
 export async function startDocumentView(
   scriptStart: number,
@@ -877,22 +863,17 @@ export async function startDocumentView(
   const stopIfTheReaderCan = async (): Promise<void> => {
     if (waitNote.canStop()) await stop();
   };
-  // Esc stops too, but closes what is open first (ticket 38's grilling): the Outline (Outline
-  // ticket 05) and Find, whichever of the listeners runs first, so this one defers to them while
-  // they are open or have taken the key. The settings flyout keeps its Esc to itself, and a menu
-  // is the system's, which takes its own keys.
-  addEventListener(
-    "keydown",
-    (event) => {
-      if (event.key !== "Escape" || event.isComposing) return;
-      if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)
-        return;
-      if (event.defaultPrevented || isOutlineOpen() || isFindOpen()) return;
-      if (!waitNote.canStop()) return;
-      event.preventDefault();
-      void stop();
+  // Esc stops too, but closes what is open first (ticket 38's grilling), in Stop's place in Esc's
+  // order (esc.ts). A menu is the system's, which takes its own keys.
+  takeEsc(
+    "stop",
+    {
+      takesEsc: () => waitNote.canStop(),
+      esc: () => {
+        void stop();
+      },
     },
-    { signal },
+    signal,
   );
 
   /** Counts the layout changes, so that only the latest one lands. */
@@ -931,7 +912,6 @@ export async function startDocumentView(
       if (showing !== null) await scrollToHeading(heading);
     },
     keepReadingPosition: keepReadingPositionInView,
-    canStop: () => waitNote.canStop(),
   };
 
   // The listeners only start: waiting for them would hold up first paint.

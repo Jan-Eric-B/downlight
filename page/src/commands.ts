@@ -2,7 +2,8 @@ import { askApp, listenToApp, type MenuEntry } from "./app";
 import { canCopyAsMarkdown, copyAsMarkdown } from "./copy-as-markdown";
 import { edit } from "./edit";
 import { isEditable } from "./editable";
-import { findNext, findPrevious, isFindOpen, openFind } from "./find";
+import { takeEsc } from "./esc";
+import { findNext, findPrevious, openFind } from "./find";
 import { isFullScreen, switchFullScreen } from "./full-screen";
 import { isFullWidth, switchFullWidth } from "./full-width";
 import { goToNextHeading, goToPreviousHeading } from "./heading-jumps";
@@ -12,10 +13,8 @@ import { open } from "./open";
 import { toggleOutline } from "./outline";
 import { whenSettingsChange } from "./settings";
 import { toggleSettingsFlyout } from "./settings-flyout";
-import { isTitleBarFlyoutOpen } from "./title-bar-flyout";
 import {
   canStepThroughHistory,
-  canStop,
   requestDocument,
   showsDocument,
   stepThroughHistory,
@@ -493,31 +492,19 @@ export function startCommands(signal?: AbortSignal): void {
     { signal },
   );
 
-  // Esc leaves full screen, last (full screen ticket 02). It isn't the command's shortcut, which
-  // would take Esc from everything else: Esc closes what is nearest first, in the order the
-  // settings flyout or the Outline (title bar flyouts, never open together; Outline ticket 05),
-  // Find, Stop, then
-  // full screen, and the coming image lightbox goes before full screen too. Each feature's
-  // listener defers to the ones before it, whichever runs first, so this one asks each of them
-  // rather than relying on `defaultPrevented` alone: the open flyout hears Esc only with the
-  // focus inside it, and a click on it where nothing takes the focus leaves it open with the
-  // focus outside. It runs the command, so what shows full screen's state refreshes with the
-  // app's answer.
-  addEventListener(
-    "keydown",
-    (event) => {
-      if (event.key !== "Escape" || event.isComposing) return;
-      if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)
-        return;
-      if (event.defaultPrevented || !isFullScreen()) return;
-      if (isTitleBarFlyoutOpen()) return;
-      if (isFindOpen() || canStop()) return;
-      event.preventDefault();
-      // The app switches rather than sets, so a repeat before its answer would switch back.
-      if (event.repeat) return;
-      commands.fullScreen.run();
+  // Esc leaves full screen, last in Esc's order (esc.ts, full screen ticket 02). It isn't the
+  // command's shortcut, which would take Esc from everything before it. It runs the command, so
+  // what shows full screen's state refreshes with the app's answer.
+  takeEsc(
+    "fullScreen",
+    {
+      takesEsc: isFullScreen,
+      esc: (repeat) => {
+        // The app switches rather than sets, so a repeat before its answer would switch back.
+        if (!repeat) commands.fullScreen.run();
+      },
     },
-    { signal },
+    signal,
   );
 
   addEventListener(

@@ -227,9 +227,11 @@ function tellListeners(): void {
  * replaced: a document shown, returned to or reloaded. The list starts empty and incomplete and
  * is built after the frame that shows the document, a slice of its blocks per task, so the build
  * never holds up first paint or a frame after it (overview ruler spec, "Large documents"), as Find
- * builds its index. Started before the page parts that read it, so that their own
- * `whenDocumentShown` listeners, which run after this one, read the new list. The signal stops it,
- * for the tests.
+ * builds its index. Started before the overview ruler: this listener then asks for its frame
+ * before the ruler's asks for a redraw, so the first slice is listed before that redraw, which
+ * would otherwise find the list unbuilt and draw the marks a frame later. The Outline and the
+ * heading jump keys read the list only as they open or a key is pressed, and need no order. The
+ * signal stops it, for the tests.
  */
 export function startHeadings(signal?: AbortSignal): void {
   /** Counts the rebuilds, so a slice is dropped if another rebuild came meanwhile. */

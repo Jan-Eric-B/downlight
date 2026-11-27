@@ -2,14 +2,16 @@
 // ticket 08) and the Outline under its button (Outline ticket 02). What the two share is here, so
 // each of their modules keeps only its contents, its keys and where the focus goes: the shell
 // (title-bar-flyout.css), its place under the button, the button's `aria-expanded`, the close on
-// a pointer down outside, only one of them open at a time, and the one signal the title bar and
-// full screen's Esc follow (full screen ticket 04, Outline ticket 05).
+// a pointer down outside, its place in Esc's order, and the one signal the title bar follows
+// (full screen ticket 04, Outline ticket 05). That the two are never open together is Esc's
+// order's to say (esc.ts, image lightbox ticket 01): each closes what the order says as it opens.
 //
 // The button is its command's (commands.ts), found by the command, so the command table doesn't
-// refresh its open state and this module imports no other: the flyouts' own modules import it,
-// and neither imports the other.
+// refresh its open state and this module imports none of the features: the flyouts' own modules
+// import it, and neither imports the other.
+import { opening, takeEsc } from "./esc";
 
-/** The commands whose title bar buttons a flyout hangs from. */
+/** The commands whose title bar buttons a flyout hangs from, each its place in Esc's order. */
 export type FlyoutCommand = "outline" | "settings";
 
 /** What a flyout's own module adds to the shared one. */
@@ -34,7 +36,7 @@ export interface TitleBarFlyout {
   readonly isOpen: boolean;
   /** Its button, as the title bar draws it, or null without a title bar (other systems). */
   button(): HTMLButtonElement | null;
-  /** Shows it under its button, closing the other title bar flyout, which leaves it the focus. */
+  /** Shows it under its button, closing what Esc's order says it closes, and takes the focus. */
   open(): void;
   /**
    * Hides it, if it is open. `returnFocus` is the reader's closing without a choice; otherwise
@@ -49,15 +51,12 @@ type ToggleListener = (open: boolean) => void;
 
 const toggleListeners = new Set<ToggleListener>();
 
-/** The open title bar flyout: never more than one, as they hang from the same bar. */
-let openFlyout: TitleBarFlyout | undefined;
+/** The open title bar flyouts, for the signal. */
+const openFlyouts = new Set<TitleBarFlyout>();
 
-/**
- * Whether a title bar flyout is open, for Esc's order, whose later listeners defer to it (full
- * screen ticket 02, Outline ticket 05).
- */
+/** Whether a title bar flyout is open, for the title bar (full screen ticket 04). */
 export function isTitleBarFlyoutOpen(): boolean {
-  return openFlyout !== undefined;
+  return openFlyouts.size > 0;
 }
 
 /**
@@ -81,8 +80,10 @@ function tellToggled(open: boolean): void {
 }
 
 /**
- * Makes `parts.element` a title bar flyout under its command's button. After the title bar, whose
- * button it sets up. The signal removes its listeners again, for the tests.
+ * Makes `parts.element` a title bar flyout under its command's button. After the title bar has
+ * drawn the button: it gets its `aria-haspopup` and `aria-controls` only here, and a button drawn
+ * later has neither, nor its `aria-expanded` until the flyout first opens. The signal removes its
+ * listeners again, for the tests.
  */
 export function titleBarFlyout(
   parts: FlyoutParts,
@@ -114,16 +115,15 @@ export function titleBarFlyout(
     button,
     open() {
       if (flyout.isOpen) return;
-      const other = openFlyout;
-      // Taken first, so the other closes without the signal: a flyout stays open throughout.
-      openFlyout = flyout;
-      // The two never hang from the title bar together (Outline ticket 02); the one opening takes
-      // the focus.
-      other?.close(false);
+      const noneWasOpen = openFlyouts.size === 0;
+      // Counted first, so the other flyout it closes closes without the signal: a flyout stays
+      // open throughout. The one opening takes the focus.
+      openFlyouts.add(flyout);
+      opening(parts.command);
       place();
       element.hidden = false;
       button()?.setAttribute("aria-expanded", "true");
-      if (other === undefined) tellToggled(true);
+      if (noneWasOpen) tellToggled(true);
       parts.opened();
     },
     close(returnFocus) {
@@ -132,9 +132,8 @@ export function titleBarFlyout(
       element.hidden = true;
       button()?.setAttribute("aria-expanded", "false");
       parts.closed(returnFocus, hadFocus);
-      if (openFlyout !== flyout) return;
-      openFlyout = undefined;
-      tellToggled(false);
+      openFlyouts.delete(flyout);
+      if (openFlyouts.size === 0) tellToggled(false);
     },
     toggle() {
       if (flyout.isOpen) flyout.close(true);
@@ -170,8 +169,24 @@ export function titleBarFlyout(
     { signal },
   );
 
+  // Esc closes it wherever the focus is, as the reader closes it without a choice, so the focus
+  // goes where its own module says (story 14 of the Outline, and image lightbox story 51).
+  takeEsc(
+    parts.command,
+    {
+      takesEsc: () => flyout.isOpen,
+      esc: () => {
+        flyout.close(true);
+      },
+      closeForAnother: () => {
+        flyout.close(false);
+      },
+    },
+    signal,
+  );
+
   signal?.addEventListener("abort", () => {
-    if (openFlyout === flyout) openFlyout = undefined;
+    openFlyouts.delete(flyout);
   });
   return flyout;
 }
