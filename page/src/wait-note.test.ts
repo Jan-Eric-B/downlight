@@ -13,6 +13,7 @@ import {
   fakeTheAppReading,
   giveAnotherDocument,
   heading,
+  readSentLater,
   scrollAsTheApp,
   saveTheFile,
   settle,
@@ -95,14 +96,6 @@ afterEach(() => {
   clearMocks();
   document.body.replaceChildren();
 });
-
-/** A read that gives the HTML the test sends through the function it hands `send`. */
-function readSentLater(send: (deliver: (html: string) => void) => void): Read {
-  return () =>
-    new Promise((resolve) => {
-      send(resolve);
-    });
-}
 
 test("a document that takes longer than half a second to arrive shows a wait note naming its file and size", async () => {
   let deliver: (html: string) => void = () => {};

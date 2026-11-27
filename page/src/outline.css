@@ -1,0 +1,187 @@
+/* The Outline (outline.ts, Outline ticket 02), a title bar flyout under its button
+   (title-bar-flyout.css), as the settings flyout hangs under the gear. */
+.outline-flyout {
+  gap: 4px;
+  width: 320px;
+  padding: 8px 4px 4px;
+  /* The flyout takes the focus itself while its box is disabled (Outline ticket 04), so its keys
+     still reach it; the reader sees no ring for that. */
+  outline: none;
+}
+
+/* The filter box, in Windows 11's text box look, its underline in the accent while it has the
+   focus. */
+.outline-filter {
+  flex: none;
+  margin: 0 4px 4px;
+  padding: 5px 10px;
+  border: 1px solid light-dark(rgb(0 0 0 / 5.78%), rgb(255 255 255 / 6.98%));
+  border-bottom-color: light-dark(
+    rgb(0 0 0 / 44.58%),
+    rgb(255 255 255 / 54.42%)
+  );
+  border-radius: 4px;
+  outline: none;
+  background-color: light-dark(
+    rgb(255 255 255 / 70%),
+    rgb(255 255 255 / 6.05%)
+  );
+  color: inherit;
+  font: inherit;
+}
+
+.outline-filter:focus {
+  box-shadow: inset 0 -1px 0 var(--accent-emphasis);
+  border-bottom-color: var(--accent-emphasis);
+}
+
+.outline-filter::placeholder {
+  color: light-dark(rgb(0 0 0 / 60.63%), rgb(255 255 255 / 78.6%));
+}
+
+/* Disabled while there is nothing to filter (Outline ticket 04), in Windows 11's disabled text
+   box look. */
+.outline-filter:disabled {
+  border-bottom-color: light-dark(rgb(0 0 0 / 5.78%), rgb(255 255 255 / 6.98%));
+  background-color: light-dark(
+    rgb(249 249 249 / 30%),
+    rgb(255 255 255 / 4.19%)
+  );
+}
+
+.outline-filter:disabled::placeholder {
+  color: light-dark(rgb(0 0 0 / 36.14%), rgb(255 255 255 / 36.28%));
+}
+
+/* The list scrolls inside the flyout, below the box, which stays at its top. */
+.outline-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Why the list shows no rows, such as "No headings match", in the place of the rows, in the
+   placeholder's quieter color. Empty, it takes no room, but stays in the page as a live status. */
+.outline-note {
+  flex: none;
+  padding: 4px 8px 8px;
+  color: light-dark(rgb(0 0 0 / 60.63%), rgb(255 255 255 / 78.6%));
+}
+
+/* Not display: none, which would take it out of the accessibility tree; the negative margin
+   takes back the flyout's gap before it. */
+.outline-note:empty {
+  margin-top: -4px;
+  padding: 0;
+}
+
+/* As high as all of the rows (set by the script), so the scroll bar is true, though only the rows
+   near the list's view exist; each row sits at its place in it. */
+.outline-rows {
+  position: relative;
+}
+
+/* A fixed height, which the script sets on the flyout from its OUTLINE_ROW_HEIGHT, so the script
+   knows where every row is. */
+.outline-row {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  height: var(--outline-row-height);
+  box-sizing: border-box;
+  padding: 0 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.outline-row span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Indented by level, h1 not at all, as the mockup's option A shows; the sections' headings
+   stand out a little. */
+.outline-row[data-level="1"] {
+  font-weight: 600;
+}
+
+.outline-row[data-level="2"] {
+  padding-left: 22px;
+}
+
+.outline-row[data-level="3"] {
+  padding-left: 36px;
+}
+
+.outline-row[data-level="4"] {
+  padding-left: 50px;
+}
+
+/* The row under the pointer has the title bar buttons' hover fill, the selected row the accent's
+   selection with Windows 11's pill at its start. */
+.outline-row:hover {
+  background-color: var(--subtle-fill-hover);
+}
+
+.outline-row[aria-selected="true"] {
+  background-color: var(--accent-selection);
+}
+
+.outline-row[aria-selected="true"]::before {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background-color: var(--accent-emphasis);
+  content: "";
+}
+
+/* High contrast: the flyout's own colors are the title bar flyout's; the selected row is in the
+   selection's colors, and the row under the pointer outlined in them. */
+@media (forced-colors: active) {
+  .outline-filter {
+    border-color: CanvasText;
+  }
+
+  .outline-filter:focus {
+    border-bottom-color: Highlight;
+  }
+
+  .outline-filter:disabled {
+    border-color: GrayText;
+  }
+
+  .outline-filter:disabled::placeholder {
+    color: GrayText;
+  }
+
+  .outline-note {
+    color: GrayText;
+  }
+
+  .outline-row {
+    forced-color-adjust: none;
+  }
+
+  .outline-row:hover {
+    background-color: transparent;
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .outline-row[aria-selected="true"] {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+
+  .outline-row[aria-selected="true"]::before {
+    background-color: HighlightText;
+  }
+}

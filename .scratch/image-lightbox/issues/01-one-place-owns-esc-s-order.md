@@ -14,3 +14,7 @@ Spec: [Image lightbox](../spec.md) (Further Notes, and Implementation Decisions,
 - [ ] A held Esc's repeat still never switches full screen back (it switches on the app's answer), and Stop still goes on only while the Wait note can stop.
 - [ ] The existing tests of Esc's order (Find, the Wait note, full screen, the settings flyout) pass unchanged; if one has to change, say which and why.
 - [ ] `npm run check` passes.
+
+## Notes
+
+- **The Outline landed first** (Outline ticket 05): it takes Esc first, in the settings flyout's place (the two are never open together), so this ticket's one list starts with the settings flyout or the Outline, then the lightbox, Find, Stop and full screen. Today the Outline's own Esc listens on the window and closes it wherever the focus is, and Find's and Stop's listeners defer to it with `isOutlineOpen()` (outline.ts), full screen's with `isTitleBarFlyoutOpen()` (title-bar-flyout.ts, either flyout), or to the key it took (`defaultPrevented`). The Outline registers in the one list in place of that; its test of Esc's order is `outline-full-screen.test.ts`.

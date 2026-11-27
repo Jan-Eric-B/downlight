@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import headings from "../../core/tests/fixtures/headings.html?raw";
 import { DEFAULT_SETTINGS, type PageSettings } from "./app";
-import { afterNextFrame } from "./reading-position";
+import { HEADINGS_RAW_HTML } from "./headings-fixture";
 import {
   clickStrip,
   closeRulerWindow,
@@ -15,7 +15,6 @@ import {
   openRulerWindow,
   press,
   readInTurn,
-  readSentLater,
   resize,
   showInTurn,
   spyOnScrolls,
@@ -24,11 +23,12 @@ import {
 } from "./overview-ruler-test-support";
 import {
   giveAnotherDocument,
+  landed,
   layOut,
   nextShown,
+  readSentLater,
   saveTheFile,
   scroller,
-  settle,
   spyOnHeadingScrolls,
   tell,
 } from "./test-support";
@@ -41,13 +41,6 @@ import { canStepThroughHistory, stepThroughHistory } from "./view";
 beforeEach(openRulerWindow);
 
 afterEach(closeRulerWindow);
-
-/** Resolves once a scroll the page just started has landed, as a heading link's does. */
-async function landed(): Promise<void> {
-  await settle();
-  await afterNextFrame();
-  await settle();
-}
 
 /**
  * Moves the pointer over the strip `row` px below its top, in its left or right half, with the
@@ -101,14 +94,13 @@ test("a click on a heading mark goes to its heading, as a heading link does, and
 });
 
 test("a click on the mark of a heading in a closed section opens the section and goes there", async () => {
-  const rawHtml: Record<string, [number, number]> = {
-    details: [39, 46],
-    "h2:not([id])": [48, 48],
-  };
-  layOut(1, rawHtml);
+  layOut(1, HEADINGS_RAW_HTML);
   showInTurn(headings);
   await startShowing();
-  const scrolledTo = spyOnHeadingScrolls({ laidOut: true, rawHtml });
+  const scrolledTo = spyOnHeadingScrolls({
+    laidOut: true,
+    rawHtml: HEADINGS_RAW_HTML,
+  });
 
   // The closed section's mark is in row 499.
   clickStrip("left", 500);

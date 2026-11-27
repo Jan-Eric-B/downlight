@@ -5,10 +5,13 @@
 // the settings as every window hears them (`whenSettingsChange`), so a change from another window
 // shows here too.
 //
-// The gear is the `settings` command's button (commands.ts), which only toggles the flyout. Its
-// open state, `aria-expanded`, is the flyout's, set here on the button found by its command, so
-// the command table doesn't refresh it and neither module imports the other's internals (the
-// review of window design tickets 04 to 07).
+// The gear is the `settings` command's button (commands.ts), which only toggles the flyout. It is
+// a title bar flyout (title-bar-flyout.ts), which places it under the gear, sets the gear's open
+// state, `aria-expanded`, on the button found by its command, so the command table doesn't
+// refresh it and neither module imports the other's internals (the review of window design
+// tickets 04 to 07), closes it on a pointer down outside and as the Outline opens, and tells the
+// title bar and full screen's Esc that it is open. What is its own here: its controls, its Esc
+// and Tab, and the focus, which goes to the gear when the reader closes it.
 import {
   ACCENT_COLORS,
   askApp,
@@ -24,6 +27,7 @@ import {
 import { chooseEditor } from "./edit";
 import { showingWhy } from "./notice";
 import { changeSetting, settingsNow, whenSettingsChange } from "./settings";
+import { titleBarFlyout, type TitleBarFlyout } from "./title-bar-flyout";
 
 const THEME_LABELS: Record<Theme, string> = {
   system: "System",
@@ -47,13 +51,6 @@ const ACCENT_COLOR_LABELS: Record<AccentColor, string> = {
 const NO_BACKDROP_REASON = "A backdrop needs Windows 11.";
 
 const FLYOUT_ID = "settings-flyout";
-
-/** The gear, as the title bar draws it, or null without a title bar (other systems). */
-function gear(): HTMLButtonElement | null {
-  return document.querySelector<HTMLButtonElement>(
-    'button[data-command="settings"]',
-  );
-}
 
 /** A choice of a group: a radio button with its label around it. */
 function radio(
@@ -221,48 +218,14 @@ function tabStops(flyout: HTMLElement): HTMLElement[] {
   return stops;
 }
 
-interface Flyout {
-  isOpen(): boolean;
-  open(): void;
-  close(focusGear: boolean): void;
-}
-
-let flyout: Flyout | undefined;
+let flyout: TitleBarFlyout | undefined;
 
 /**
  * The `settings` command (Ctrl+, and the gear): opens the flyout, or closes it and returns the
  * focus to the gear. Does nothing before `startSettingsFlyout`.
  */
 export function toggleSettingsFlyout(): void {
-  if (!flyout) return;
-  if (flyout.isOpen()) flyout.close(true);
-  else flyout.open();
-}
-
-/**
- * Whether the flyout is open, for Esc's order, whose later listeners defer to the flyout (full
- * screen ticket 02). False before `startSettingsFlyout`.
- */
-export function isSettingsFlyoutOpen(): boolean {
-  return flyout?.isOpen() ?? false;
-}
-
-type FlyoutListener = (open: boolean) => void;
-
-const flyoutListeners = new Set<FlyoutListener>();
-
-/**
- * Runs `listener` with whether the flyout is open each time it opens or closes, for the title bar,
- * which stays in view in full screen while the flyout hanging from its gear is open (full screen
- * ticket 04). Returns a function that removes the listener.
- */
-export function whenSettingsFlyoutToggles(
-  listener: FlyoutListener,
-): () => void {
-  flyoutListeners.add(listener);
-  return () => {
-    flyoutListeners.delete(listener);
-  };
+  flyout?.toggle();
 }
 
 /**
@@ -318,52 +281,33 @@ export function startSettingsFlyout(signal?: AbortSignal): void {
   };
   const stopFollowing = whenSettingsChange(show);
 
-  const button = gear();
-  button?.setAttribute("aria-haspopup", "dialog");
-  button?.setAttribute("aria-controls", FLYOUT_ID);
-  button?.setAttribute("aria-expanded", "false");
-
   /** Where the focus was before the flyout opened, for a window without a gear. */
   let focusBefore: Element | null = null;
 
-  /** Under the gear, its right edge in line with the gear's. */
-  const place = () => {
-    const anchor = gear();
-    if (!anchor) return;
-    const right = Math.max(
-      0,
-      innerWidth - anchor.getBoundingClientRect().right,
-    );
-    element.style.right = `${String(right)}px`;
-  };
-
-  const opened: Flyout = {
-    isOpen: () => !element.hidden,
-    open() {
-      focusBefore = document.activeElement;
-      place();
-      element.hidden = false;
-      gear()?.setAttribute("aria-expanded", "true");
-      for (const listener of flyoutListeners) listener(true);
-      editWith.refresh();
-      tabStops(element)[0]?.focus();
-    },
-    close(focusGear) {
-      element.hidden = true;
-      const anchor = gear();
-      anchor?.setAttribute("aria-expanded", "false");
-      if (focusGear) {
-        if (anchor) anchor.focus();
+  const opened = titleBarFlyout(
+    {
+      element,
+      command: "settings",
+      opened() {
+        focusBefore = document.activeElement;
+        editWith.refresh();
+        tabStops(element)[0]?.focus();
+      },
+      // Closed without a choice, the focus goes to the gear, unlike the Outline's, which returns
+      // it where it was (Outline ticket 02); otherwise it is left where it is.
+      closed(returnFocus) {
+        if (!returnFocus) return;
+        const gear = opened.button();
+        if (gear) gear.focus();
         else if (focusBefore instanceof HTMLElement) focusBefore.focus();
-      }
-      // Once the focus is where it goes, so a title bar that keeps the focus on its gear in view
-      // never slides away in between.
-      for (const listener of flyoutListeners) listener(false);
+      },
     },
-  };
+    signal,
+  );
   flyout = opened;
 
-  // Esc closes the flyout, and only the flyout: Find's Esc listens on the window.
+  // Esc closes the flyout, and only the flyout, while the focus is inside it, unlike the Outline's,
+  // which listens on the window (Outline ticket 05): Find's Esc listens on the window.
   element.addEventListener(
     "keydown",
     (event) => {
@@ -388,27 +332,6 @@ export function startSettingsFlyout(signal?: AbortSignal): void {
             : 0
           : (at + step + stops.length) % stops.length;
       stops[next]?.focus();
-    },
-    { signal },
-  );
-
-  // A click outside closes it and leaves the focus where the click puts it, in the document. A
-  // click on the gear is the gear's: it closes the flyout itself.
-  addEventListener(
-    "pointerdown",
-    (event) => {
-      if (!opened.isOpen() || !(event.target instanceof Node)) return;
-      if (element.contains(event.target)) return;
-      if (gear()?.contains(event.target)) return;
-      opened.close(false);
-    },
-    { signal, capture: true },
-  );
-
-  addEventListener(
-    "resize",
-    () => {
-      if (opened.isOpen()) place();
     },
     { signal },
   );

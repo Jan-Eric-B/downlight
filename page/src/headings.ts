@@ -1,7 +1,7 @@
 // The shown document's list of headings (overview ruler ticket 01, Outline spec "One list of
 // headings, shared"): the overview ruler's marks, the Outline's rows and the heading jump keys all
 // come from it, so they always agree on what a heading is.
-import { afterNextFrame } from "./reading-position";
+import { afterNextFrame, placeAgainst } from "./reading-position";
 import { whenDocumentShown } from "./view";
 
 /** The heading levels the list holds: h5 and h6 would only crowd the ruler and the Outline. */
@@ -19,9 +19,13 @@ export interface DocumentHeading {
 
 /** The shown document's headings as far as they are listed. */
 export interface HeadingList {
-  /** In document order. */
   /** In document order: a new array each time the list is rebuilt or grows. */
   headings: readonly DocumentHeading[];
+  /**
+   * Whether the list is of a document the view shows rendered. Not in the empty window, nor while
+   * the view says why it can't show its document: there is no document to list either way.
+   */
+  describesDocument: boolean;
   /**
    * Whether every heading is listed. A document's list is empty and incomplete until its first
    * slice is listed after the document's first frame, and grows a slice of its blocks per task
@@ -54,6 +58,7 @@ const LISTED_HEADINGS = [...LEVELS.keys()]
 
 const NONE: HeadingList = {
   headings: [],
+  describesDocument: false,
   complete: true,
   describesView: () => false,
 };
@@ -124,13 +129,68 @@ function listOf(
   view: HTMLElement,
   headings: readonly DocumentHeading[],
   complete: boolean,
+  describesDocument = true,
 ): HeadingList {
   const first = view.firstChild;
   return {
     headings,
+    describesDocument,
     complete,
     describesView: () => view.firstChild === first,
   };
+}
+
+/**
+ * The index of the first of `headings` for which `isPast` holds, or their count when it holds for
+ * none. The headings are in document order and `isPast` holds from some heading on, as a place
+ * against the reading position does, so a binary search finds it with few comparisons, among the
+ * tens of thousands of headings of a large document too.
+ */
+function firstHeadingPast(
+  headings: readonly DocumentHeading[],
+  isPast: (heading: DocumentHeading) => boolean,
+): number {
+  let low = 0;
+  let high = headings.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    const heading = headings[middle];
+    if (heading && isPast(heading)) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
+
+/** Where a block of the view lies among the headings, each as an index into them. */
+export interface HeadingsAround {
+  /** The last heading before the block, not in it, or -1 when none is. */
+  previous: number;
+  /** The heading of the section the block is in: the last one at or before it, or -1. */
+  section: number;
+  /** The first heading after the block, not in it, or the headings' count when none is. */
+  next: number;
+}
+
+/**
+ * Where `block` lies among `headings`, compared by place in the document (`placeAgainst`), as
+ * Find's first current match is: for the reading position's block, the section the reader is in
+ * and the headings the jump keys go to. No block, as at the start of the document, is before
+ * every heading.
+ */
+export function headingsAround(
+  headings: readonly DocumentHeading[],
+  block: Element | undefined,
+): HeadingsAround {
+  const place = placeAgainst(block);
+  const next = firstHeadingPast(
+    headings,
+    ({ element }) => place(element) === "after",
+  );
+  const notBefore = firstHeadingPast(
+    headings,
+    ({ element }) => place(element) !== "before",
+  );
+  return { previous: notBefore - 1, section: next - 1, next };
 }
 
 /** The shown document's headings, as far as they are listed, and whether that is all of them. */
@@ -153,6 +213,7 @@ export function whenHeadingsChange(listener: HeadingsListener): () => void {
 /** A document's list before it is built: of no content yet. */
 const UNBUILT: HeadingList = {
   headings: [],
+  describesDocument: true,
   complete: false,
   describesView: () => false,
 };
@@ -176,8 +237,10 @@ export function startHeadings(signal?: AbortSignal): void {
   let stopped = false;
   const stopListening = whenDocumentShown(({ view, document }) => {
     const thisRebuild = ++latestRebuild;
-    if (document === null) {
-      list = listOf(view.view, [], true);
+    // The core counts a document exactly when it renders it, so a document without counts is one
+    // whose file can't be read, and the view shows why in its place.
+    if (document === null || document.counts === null) {
+      list = listOf(view.view, [], true, false);
       tellListeners();
       return;
     }

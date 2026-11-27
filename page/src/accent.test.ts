@@ -235,6 +235,13 @@ const ROLE_USES: Record<string, string> = {
   ".command-button:focus-visible / outline": "emphasis",
   // A switched-on button: Full width and Keep on top (window design tickets 06 and 07).
   '.command-button[aria-pressed="true"] / color': "emphasis",
+  // A button whose flyout is open: the Outline's and the gear (Outline ticket 02).
+  '.command-button[aria-expanded="true"] / color': "emphasis",
+  // The Outline's selected row, its pill and the filter box's underline (Outline ticket 02).
+  '.outline-row[aria-selected="true"] / background-color': "selection",
+  '.outline-row[aria-selected="true"]::before / background-color': "emphasis",
+  ".outline-filter:focus / box-shadow": "emphasis",
+  ".outline-filter:focus / border-bottom-color": "emphasis",
   // The settings flyout's chosen radios and checkboxes (window design ticket 08, overview ruler
   // ticket 02) and its focus rings.
   '.settings-flyout input[type="radio"],\n.settings-flyout input[type="checkbox"] / accent-color':

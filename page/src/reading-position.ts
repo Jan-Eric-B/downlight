@@ -46,10 +46,11 @@ async function scrollAndLand(
 }
 
 /**
- * Opens every closed `<details>` around `node`, unless `node` is in its summary, which shows: a
- * scroll to a node in a closed section would otherwise land on the section's summary.
+ * The closed `<details>` around `node` that hide it, innermost first: each closed one but a
+ * section whose summary, which shows, holds `node`.
  */
-export function openSectionsAround(node: Node): void {
+export function closedSectionsAround(node: Node): HTMLDetailsElement[] {
+  const closed: HTMLDetailsElement[] = [];
   for (
     let element = node.parentElement;
     element;
@@ -57,8 +58,17 @@ export function openSectionsAround(node: Node): void {
   ) {
     if (!(element instanceof HTMLDetailsElement) || element.open) continue;
     const summary = element.querySelector(":scope > summary");
-    if (!summary?.contains(node)) element.open = true;
+    if (!summary?.contains(node)) closed.push(element);
   }
+  return closed;
+}
+
+/**
+ * Opens every closed section that hides `node` (`closedSectionsAround`): a scroll to a node in a
+ * closed section would otherwise land on the section's summary.
+ */
+export function openSectionsAround(node: Node): void {
+  for (const section of closedSectionsAround(node)) section.open = true;
 }
 
 /**
@@ -150,11 +160,15 @@ function firstNotAbove(
 }
 
 /**
- * The block at the top of the view, which is the innermost element crossing the top, or the
- * first block below it when the top falls between two. It can be an element of raw HTML, with no
- * line number. Undefined at the start of the document, above its first block.
+ * The block at the top of the view, which the reading position is read from: the innermost
+ * element crossing the top, or the first block below it when the top falls between two. It can be
+ * an element of raw HTML, with no line number. Undefined at the start of the document, above its
+ * first block.
  */
-function readingBlock({ view, scroller }: ScrolledView): Element | undefined {
+export function readingBlock({
+  view,
+  scroller,
+}: ScrolledView): Element | undefined {
   const top = viewTop(scroller);
   const first = view.firstElementChild;
   if (!first || first.getBoundingClientRect().top >= top) return undefined;
@@ -234,19 +248,37 @@ export async function returnToReadingPosition(
   return block ? scrollToTop(block, stillWanted) : true;
 }
 
+/** Where a node of the view lies against a block of it: before it, inside it or after it. */
+export type PlaceAgainstBlock = "before" | "within" | "after";
+
+/**
+ * Where each node of the view lies against `block` in the document; every node is after no block,
+ * as at the start of the document. A node around the block, such as the heading an inline element
+ * at the top of the view is in, is before it. It compares places in the document rather than line
+ * numbers, which don't rise in document order: footnotes come last but keep their definitions'
+ * lines, and raw HTML has none.
+ */
+export function placeAgainst(
+  block: Element | undefined,
+): (node: Node) => PlaceAgainstBlock {
+  if (block === undefined) return () => "after";
+  return (node) => {
+    if (block.contains(node)) return "within";
+    return (block.compareDocumentPosition(node) &
+      Node.DOCUMENT_POSITION_FOLLOWING) !==
+      0
+      ? "after"
+      : "before";
+  };
+}
+
 /**
  * Whether a node of the view is at or after the reading position: in the block at the top of the
- * view, or after it in the document. At the start of the document every node is. It compares
- * places in the document rather than line numbers, which don't rise in document order: footnotes
- * come last but keep their definitions' lines, and raw HTML has none.
+ * view, or after it in the document (`placeAgainst`). At the start of the document every node is.
  */
 export function atOrAfterReadingPosition(
   shown: ScrolledView,
 ): (node: Node) => boolean {
-  const block = readingBlock(shown);
-  if (block === undefined) return () => true;
-  return (node) =>
-    block.contains(node) ||
-    (block.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) !==
-      0;
+  const place = placeAgainst(readingBlock(shown));
+  return (node) => place(node) !== "before";
 }

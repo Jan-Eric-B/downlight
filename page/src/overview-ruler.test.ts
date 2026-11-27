@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import headings from "../../core/tests/fixtures/headings.html?raw";
 import { DEFAULT_SETTINGS, type PageSettings } from "./app";
+import { HEADINGS_RAW_HTML } from "./headings-fixture";
 import {
   clickStrip,
   closeRulerWindow,
@@ -16,7 +17,6 @@ import {
   openRulerWindow,
   press,
   readInTurn,
-  readSentLater,
   reopenRulerAt,
   resize,
   settingsUrl,
@@ -33,6 +33,7 @@ import {
   layOut,
   messageSample,
   nextShown,
+  readSentLater,
   pageUrlSample,
   saveTheFile,
   shownWaitNote,
@@ -56,12 +57,6 @@ import { WAIT_NOTE_MS } from "./wait-note";
 beforeEach(openRulerWindow);
 
 afterEach(closeRulerWindow);
-
-/** The raw HTML of `headings.md` laid out on its file's lines, which the core gives no numbers. */
-const HEADINGS_RAW_HTML: Record<string, [number, number]> = {
-  details: [39, 46],
-  "h2:not([id])": [48, 48],
-};
 
 /**
  * Lays the page out anew (`resize`) as soon as the view's content is next replaced, before the

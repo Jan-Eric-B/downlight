@@ -1,39 +1,11 @@
-/* The settings flyout (settings-flyout.ts, window design ticket 08), under the title bar's gear
-   and above the document, on a solid background in Windows 11's flyout colors, since the document
-   is under it. Its right edge lines up with the gear's (set by the script); it is only as large as
-   its controls, so the document beside and below it shows each change at once. It hangs below the
-   bar's own height rather than the room kept for the bar, even in full screen, where the page
-   keeps no room: the open flyout keeps the bar in view (full screen ticket 04), so it would lie
-   under the bar otherwise. */
+/* The settings flyout (settings-flyout.ts, window design ticket 08), a title bar flyout under the
+   gear (title-bar-flyout.css). It is only as large as its controls, so the document beside and
+   below it shows each change at once. */
 .settings-flyout {
-  position: fixed;
-  top: calc(var(--title-bar-height) + 4px);
-  right: 8px;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
   gap: 12px;
   width: 280px;
-  max-height: calc(100vh - var(--title-bar-height) - 16px);
-  box-sizing: border-box;
   overflow: auto;
   padding: 12px 16px 16px;
-  border: 1px solid light-dark(rgb(0 0 0 / 5.78%), rgb(0 0 0 / 20%));
-  border-radius: 8px;
-  background-color: light-dark(#f9f9f9, #2c2c2c);
-  box-shadow: 0 8px 16px rgb(0 0 0 / 14%);
-  color: light-dark(rgb(0 0 0 / 89.4%), #ffffff);
-  font:
-    14px "Segoe UI Variable Text",
-    "Segoe UI",
-    system-ui,
-    sans-serif;
-  /* The title bar is the window's drag region; nothing here drags it. */
-  app-region: no-drag;
-}
-
-.settings-flyout[hidden] {
-  display: none;
 }
 
 .settings-flyout fieldset {
@@ -124,14 +96,8 @@
   );
 }
 
-/* High contrast: the reader's own colors and border. */
+/* High contrast: the flyout's own colors are the title bar flyout's. */
 @media (forced-colors: active) {
-  .settings-flyout {
-    border-color: CanvasText;
-    background-color: Canvas;
-    color: CanvasText;
-  }
-
   .settings-flyout fieldset:disabled {
     color: GrayText;
   }
