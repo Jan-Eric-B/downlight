@@ -97,16 +97,6 @@ export function readInTurn(...reads: Read[]): void {
   documents = reads;
 }
 
-/** A read that gives the HTML the test sends through the function it hands `send`. */
-export function readSentLater(
-  send: (deliver: (html: string) => void) => void,
-): Read {
-  return () =>
-    new Promise((resolve) => {
-      send(resolve);
-    });
-}
-
 /** The documents the window is given, in turn, each read as its HTML. */
 export function showInTurn(...html: string[]): void {
   readInTurn(...html.map((each) => () => Promise.resolve(each)));

@@ -1,0 +1,45 @@
+/* A flyout under a title bar button (title-bar-flyout.ts): the settings flyout under the gear
+   (settings-flyout.css, window design ticket 08) and the Outline under its button (outline.css,
+   Outline ticket 02). Above the document, on a solid background in Windows 11's flyout colors,
+   since the document is under it. Its right edge lines up with the button's (set by the script).
+   It hangs below the bar's own height rather than the room kept for the bar, even in full screen,
+   where the page keeps no room: an open flyout keeps the bar in view (full screen ticket 04,
+   Outline ticket 05), so it would lie under the bar otherwise, and it never moves while it shows.
+   Its size is in px, so it doesn't follow the document's zoom, as the title bar doesn't. It
+   appears at once, with no animation. Each flyout's own stylesheet gives its width, padding and
+   the gap between its parts. */
+.title-bar-flyout {
+  position: fixed;
+  top: calc(var(--title-bar-height) + 4px);
+  right: 8px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - var(--title-bar-height) - 16px);
+  box-sizing: border-box;
+  border: 1px solid light-dark(rgb(0 0 0 / 5.78%), rgb(0 0 0 / 20%));
+  border-radius: 8px;
+  background-color: light-dark(#f9f9f9, #2c2c2c);
+  box-shadow: 0 8px 16px rgb(0 0 0 / 14%);
+  color: light-dark(rgb(0 0 0 / 89.4%), #ffffff);
+  font:
+    14px "Segoe UI Variable Text",
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  /* The title bar is the window's drag region; nothing here drags it. */
+  app-region: no-drag;
+}
+
+.title-bar-flyout[hidden] {
+  display: none;
+}
+
+/* High contrast: the reader's own colors and border. */
+@media (forced-colors: active) {
+  .title-bar-flyout {
+    border-color: CanvasText;
+    background-color: Canvas;
+    color: CanvasText;
+  }
+}

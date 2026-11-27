@@ -43,6 +43,7 @@ import type {
   SettingChange,
   WaitNote,
 } from "./app";
+import { afterNextFrame } from "./reading-position";
 import { startSettings } from "./settings";
 import { lineRangeOf, type LineRange } from "./sourcepos";
 import {
@@ -508,6 +509,16 @@ export function waitNoteAsTheApp(
   return args.showing === currentShowing ? null : note;
 }
 
+/** A read that gives the HTML the test sends through the function it hands `send`. */
+export function readSentLater(
+  send: (deliver: (html: string) => void) => void,
+): Read {
+  return () =>
+    new Promise((resolve) => {
+      send(resolve);
+    });
+}
+
 /**
  * Takes the next of `answers`, which a test lists in the order the page will ask for them. The
  * last one stays and answers every request after it, since a test can't always tell how often the
@@ -572,6 +583,16 @@ export function scroller(): HTMLElement | null {
 /** Lets the page's pending IPC calls, such as starting to listen, finish. */
 export function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/**
+ * Resolves once a scroll the page just started has landed, as a heading link's does: its IPC
+ * calls are done, and the frame after which it corrects has passed.
+ */
+export async function landed(): Promise<void> {
+  await settle();
+  await afterNextFrame();
+  await settle();
 }
 
 /** Resolves once the next shown document is in place, as `whenDocumentShown` says. */

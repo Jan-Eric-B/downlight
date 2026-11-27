@@ -3,7 +3,9 @@ import "./accent.css";
 import "./document.css";
 import "./overview-ruler.css";
 import "./title-bar.css";
+import "./title-bar-flyout.css";
 import "./settings-flyout.css";
+import "./outline.css";
 import { startAccent } from "./accent";
 import { startBackdrop } from "./backdrop";
 import { startCleanCopy } from "./clean-copy";
@@ -12,10 +14,12 @@ import { startSelectionCounts } from "./counts";
 import { startTaggingDrags } from "./drags";
 import { startFind } from "./find";
 import { startFullScreen } from "./full-screen";
+import { startHeadingJumps } from "./heading-jumps";
 import { startHeadings } from "./headings";
 import { startKeepOnTop } from "./keep-on-top";
 import { startLayout } from "./layout";
 import { startLinks } from "./links";
+import { startOutline } from "./outline";
 import { startOverviewRuler } from "./overview-ruler";
 import { startSettings } from "./settings";
 import { startSettingsFlyout } from "./settings-flyout";
@@ -42,8 +46,12 @@ startTaggingDrags();
 startLinks();
 startSelectionCounts();
 startFind();
-// Before the page parts that read the list of headings: the overview ruler, and later the Outline.
+// Before the page parts that read the list of headings: the heading jump keys, the Outline and the
+// overview ruler.
 startHeadings();
+startHeadingJumps();
+// After the title bar, whose button it opens under.
+startOutline();
 // After Find, whose matches it is to mark too (overview ruler ticket 03).
 startOverviewRuler();
 // Before the document view starts, so the first paint is at the zoom level and width already.

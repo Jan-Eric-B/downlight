@@ -4,7 +4,9 @@ import nextGlyph from "@fluentui/svg-icons/icons/arrow_down_16_regular.svg?raw";
 import previousGlyph from "@fluentui/svg-icons/icons/arrow_up_16_regular.svg?raw";
 import closeGlyph from "@fluentui/svg-icons/icons/dismiss_16_regular.svg?raw";
 import { isInline, TextWalk, type TextReader } from "./document-text";
+import { foldCase, foldText } from "./fold";
 import { iconButton } from "./icon-button";
+import { closeOutline, isOutlineOpen } from "./outline";
 import {
   atOrAfterReadingPosition,
   openSectionsAround,
@@ -76,33 +78,6 @@ const CURRENT_HIGHLIGHT = "find-current";
 const canPaint = "highlights" in CSS;
 
 /**
- * `text` case-folded, with each character kept where it was, so offsets in the folded text are
- * offsets in `text`.
- */
-function foldCase(text: string): string {
-  // A sigma at the end of a word lowers to "ς" and any other to "σ", so they wouldn't match each
-  // other. Both are one character, so making them one keeps the offsets.
-  return lowerInPlace(text).replaceAll("ς", "σ");
-}
-
-/**
- * `text` in lower case, of the same length: the few characters whose lower case is longer, such
- * as İ, stay as they are.
- */
-function lowerInPlace(text: string): string {
-  const lower = text.toLowerCase();
-  // Lower case never shortens a character, so an equal length means no character grew.
-  if (lower.length === text.length) return lower;
-  let folded = "";
-  for (const character of text) {
-    const lowerCharacter = character.toLowerCase();
-    folded +=
-      lowerCharacter.length === character.length ? lowerCharacter : character;
-  }
-  return folded;
-}
-
-/**
  * Text as Find matches it, folded and of the same length. In prose, a line break from the file is
  * a space on the page, so the reader's words match across it. Text that `keepsLines` keeps its
  * line breaks, which the box never holds, so no match runs across them: code, and the gaps between
@@ -110,8 +85,7 @@ function lowerInPlace(text: string): string {
  * one character.
  */
 function searchable(text: string, keepsLines: boolean): string {
-  const folded = foldCase(text);
-  return keepsLines ? folded : folded.replace(/\s/g, " ");
+  return keepsLines ? foldCase(text) : foldText(text);
 }
 
 /**
@@ -279,6 +253,8 @@ class Find {
   }
 
   open(): void {
+    // Typing goes to the find box, not the Outline's filter (Outline ticket 02).
+    closeOutline();
     const wasOpen = this.isOpen;
     this.bar.hidden = false;
     this.box.focus();
@@ -589,13 +565,16 @@ export function startFind(signal?: AbortSignal): void {
   );
   // Esc closes the open bar wherever the focus is. It isn't a command: it does something only
   // while the bar is open, and otherwise stays with the page. An Esc that cancels an IME's
-  // composition stays with the IME.
+  // composition stays with the IME. The open Outline comes before it in Esc's order (Outline
+  // ticket 05): whichever of the two listeners runs first, this one defers to the Outline while
+  // it is open or has taken the key.
   addEventListener(
     "keydown",
     (event) => {
       if (event.key !== "Escape" || !started.isOpen || event.isComposing)
         return;
       if (event.ctrlKey || event.altKey || event.metaKey) return;
+      if (event.defaultPrevented || isOutlineOpen()) return;
       event.preventDefault();
       started.close();
     },

@@ -217,6 +217,14 @@
   color: var(--accent-emphasis);
 }
 
+/* A button whose flyout is open, the Outline's or the gear's (Outline ticket 02): its glyph in the
+   accent's emphasis as a switched-on button's, over the hover fill, so it reads as the button the
+   flyout hangs from. */
+.command-button[aria-expanded="true"] {
+  background-color: var(--subtle-fill-hover);
+  color: var(--accent-emphasis);
+}
+
 .title-bar.inactive .command-button[aria-pressed="true"] svg {
   opacity: 0.4;
 }

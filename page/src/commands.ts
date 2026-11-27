@@ -5,11 +5,14 @@ import { isEditable } from "./editable";
 import { findNext, findPrevious, isFindOpen, openFind } from "./find";
 import { isFullScreen, switchFullScreen } from "./full-screen";
 import { isFullWidth, switchFullWidth } from "./full-width";
+import { goToNextHeading, goToPreviousHeading } from "./heading-jumps";
 import { isKeptOnTop, switchKeepOnTop } from "./keep-on-top";
 import { showingWhy } from "./notice";
 import { open } from "./open";
+import { toggleOutline } from "./outline";
 import { whenSettingsChange } from "./settings";
-import { isSettingsFlyoutOpen, toggleSettingsFlyout } from "./settings-flyout";
+import { toggleSettingsFlyout } from "./settings-flyout";
+import { isTitleBarFlyoutOpen } from "./title-bar-flyout";
 import {
   canStepThroughHistory,
   canStop,
@@ -132,6 +135,26 @@ const commands = {
     shortcuts: [{ shift: true, key: "F3" }],
     repeatsWhileHeld: true,
     run: findPrevious,
+  },
+  // Its button's: opens the Outline under it, or closes it (Outline ticket 02). Available without
+  // a document too, where the Outline says why it lists nothing (Outline ticket 04).
+  outline: {
+    label: "Outline",
+    shortcuts: [{ ctrl: true, shift: true, key: "o" }],
+    run: toggleOutline,
+  },
+  // No button and no menu entry: the keys are the jumps' only way in (Outline spec, "Commands").
+  nextHeading: {
+    label: "Next heading",
+    shortcuts: [{ alt: true, key: "ArrowDown" }],
+    repeatsWhileHeld: true,
+    run: goToNextHeading,
+  },
+  previousHeading: {
+    label: "Previous heading",
+    shortcuts: [{ alt: true, key: "ArrowUp" }],
+    repeatsWhileHeld: true,
+    run: goToPreviousHeading,
   },
   open: { label: "Open...", shortcuts: [{ ctrl: true, key: "o" }], run: open },
   // The app reads the clipboard itself, so a large paste never passes through the page, and
@@ -266,6 +289,7 @@ const menu: MenuLine[] = [
   "forward",
   "reload",
   "find",
+  "outline",
   "separator",
   "edit",
   "open",
@@ -471,12 +495,14 @@ export function startCommands(signal?: AbortSignal): void {
 
   // Esc leaves full screen, last (full screen ticket 02). It isn't the command's shortcut, which
   // would take Esc from everything else: Esc closes what is nearest first, in the order the
-  // settings flyout, Find, Stop, then full screen, and the coming image lightbox goes before full
-  // screen too. Each feature's listener defers to the ones before it, whichever runs first, so
-  // this one asks each of them rather than relying on `defaultPrevented` alone: the open flyout
-  // hears Esc only with the focus inside it, and a click on it where nothing takes the focus
-  // leaves it open with the focus outside. It runs the command, so what shows full screen's state
-  // refreshes with the app's answer.
+  // settings flyout or the Outline (title bar flyouts, never open together; Outline ticket 05),
+  // Find, Stop, then
+  // full screen, and the coming image lightbox goes before full screen too. Each feature's
+  // listener defers to the ones before it, whichever runs first, so this one asks each of them
+  // rather than relying on `defaultPrevented` alone: the open flyout hears Esc only with the
+  // focus inside it, and a click on it where nothing takes the focus leaves it open with the
+  // focus outside. It runs the command, so what shows full screen's state refreshes with the
+  // app's answer.
   addEventListener(
     "keydown",
     (event) => {
@@ -484,7 +510,8 @@ export function startCommands(signal?: AbortSignal): void {
       if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)
         return;
       if (event.defaultPrevented || !isFullScreen()) return;
-      if (isSettingsFlyoutOpen() || isFindOpen() || canStop()) return;
+      if (isTitleBarFlyoutOpen()) return;
+      if (isFindOpen() || canStop()) return;
       event.preventDefault();
       // The app switches rather than sets, so a repeat before its answer would switch back.
       if (event.repeat) return;

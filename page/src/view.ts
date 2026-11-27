@@ -15,6 +15,7 @@ import { isFindOpen } from "./find";
 import { WindowHistory, type Line } from "./history";
 import { noticeContent, showingWhy, showNotice } from "./notice";
 import { open } from "./open";
+import { isOutlineOpen } from "./outline";
 import {
   afterNextFrame,
   lineToEditAt,
@@ -91,15 +92,24 @@ export const SCROLLER_SELECTOR = ".view-scroller";
 function headingTarget(heading: string): Element | undefined {
   const view = document.querySelector(DOCUMENT_VIEW_SELECTOR);
   if (!view) return undefined;
-  // By id and by name rather than by a selector, which would need the heading escaped; the
-  // page's own elements have no ids or names.
   const byId = document.getElementById(heading);
-  return byId && view.contains(byId)
-    ? byId
-    : [...document.getElementsByName(heading)].find(
-        (element) => element.localName === "a" && view.contains(element),
-      );
+  if (byId && view.contains(byId)) return byId;
+  // The core gives headings ids as they are, so a heading such as "Outline" can share its id with
+  // one of the page's own elements, which the page's lookup finds first: the view is searched
+  // then. By the ids themselves rather than a selector, which would need the heading escaped.
+  if (byId)
+    for (const element of view.querySelectorAll("[id]"))
+      if (element.id === heading) return element;
+  return [...document.getElementsByName(heading)].find(
+    (element) => element.localName === "a" && view.contains(element),
+  );
 }
+
+/**
+ * Counts the scrolls to a heading, so that only the latest one lands: the heading jump keys
+ * repeat while held (Outline ticket 01), and a jump's landing would otherwise pull the view back.
+ */
+let latestHeadingScroll = 0;
 
 /**
  * Scrolls the shown document to `heading` (`headingTarget`); null is the top. A heading in a
@@ -112,8 +122,12 @@ async function scrollToHeading(heading: string | null): Promise<void> {
   }
   const target = headingTarget(heading);
   if (!target) return;
+  const thisScroll = ++latestHeadingScroll;
   openSectionsAround(target);
-  await scrollToTop(target, () => target.isConnected);
+  await scrollToTop(
+    target,
+    () => target.isConnected && thisScroll === latestHeadingScroll,
+  );
 }
 
 /**
@@ -181,6 +195,7 @@ interface StartedView {
   step: (step: Step) => void;
   canStep: (step: Step) => boolean;
   visitHeading: (heading: string | null) => Promise<void>;
+  jumpToHeading: (heading: string) => Promise<void>;
   keepReadingPosition: (change: () => void) => Promise<void>;
   canStop: () => boolean;
 }
@@ -245,6 +260,17 @@ export function canStepThroughHistory(step: Step): boolean {
  */
 export function visitHeading(heading: string | null): Promise<void> {
   return theView?.visitHeading(heading) ?? Promise.resolve();
+}
+
+/**
+ * Scrolls the shown document to `heading` as `visitHeading` does, the heading at the top of the
+ * view and its landing checked, but as no step in the window's history, as Find's steps are none:
+ * for the heading jump keys (Outline ticket 01), which would otherwise bury the place Back should
+ * return to. Resolves once the scroll has landed, or a later scroll to a heading overtook it. A
+ * heading the document doesn't have leaves the view as it is.
+ */
+export function jumpToHeading(heading: string): Promise<void> {
+  return theView?.jumpToHeading(heading) ?? Promise.resolve();
 }
 
 /**
@@ -851,16 +877,18 @@ export async function startDocumentView(
   const stopIfTheReaderCan = async (): Promise<void> => {
     if (waitNote.canStop()) await stop();
   };
-  // Esc stops too, but closes what is open first (ticket 38's grilling): Find, whichever of the
-  // two listeners runs first, so this one defers to it while it is open or has taken the key. The
-  // settings flyout keeps its Esc to itself, and a menu is the system's, which takes its own keys.
+  // Esc stops too, but closes what is open first (ticket 38's grilling): the Outline (Outline
+  // ticket 05) and Find, whichever of the listeners runs first, so this one defers to them while
+  // they are open or have taken the key. The settings flyout keeps its Esc to itself, and a menu
+  // is the system's, which takes its own keys.
   addEventListener(
     "keydown",
     (event) => {
       if (event.key !== "Escape" || event.isComposing) return;
       if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)
         return;
-      if (event.defaultPrevented || isFindOpen() || !waitNote.canStop()) return;
+      if (event.defaultPrevented || isOutlineOpen() || isFindOpen()) return;
+      if (!waitNote.canStop()) return;
       event.preventDefault();
       void stop();
     },
@@ -897,6 +925,11 @@ export async function startDocumentView(
     step,
     canStep: (to) => history.canStep(showing, to),
     visitHeading: visitHeadingInView,
+    // Within the document in view only, as a step of Find is: the document on its way, if one is,
+    // still comes.
+    jumpToHeading: async (heading) => {
+      if (showing !== null) await scrollToHeading(heading);
+    },
     keepReadingPosition: keepReadingPositionInView,
     canStop: () => waitNote.canStop(),
   };

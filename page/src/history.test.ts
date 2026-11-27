@@ -5,7 +5,6 @@ import readme from "../../core/tests/fixtures/readme.html?raw";
 import type { ArgsOf, Followed, MenuEntry } from "./app";
 import { startCommands } from "./commands";
 import { startLinks } from "./links";
-import { afterNextFrame } from "./reading-position";
 import { startSettings } from "./settings";
 import {
   answerAsTheApp,
@@ -13,12 +12,12 @@ import {
   fakeTheApp,
   giveAnotherDocument,
   heading,
+  landed,
   layOut,
   linesOf,
   menuEntryOf,
   nextInTurn,
   nextShown,
-  settle,
   forgetForwardAsTheApp,
   stepAsTheApp,
   scrollAsTheApp,
@@ -121,16 +120,6 @@ async function stepped(steps: () => void): Promise<void> {
   const shown = nextShown();
   steps();
   await shown;
-}
-
-/**
- * Resolves once a scroll the page just started has landed: its IPC calls are done, and the frame
- * after which it corrects has passed.
- */
-async function landed(): Promise<void> {
-  await settle();
-  await afterNextFrame();
-  await settle();
 }
 
 /** Clicks the document's link to `#id`, as the reader would. */

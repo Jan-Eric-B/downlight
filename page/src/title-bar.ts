@@ -22,6 +22,7 @@ import settingsGlyph from "@fluentui/svg-icons/icons/settings_16_regular.svg?raw
 import maximizeGlyph from "@fluentui/svg-icons/icons/square_16_regular.svg?raw";
 import restoreGlyph from "@fluentui/svg-icons/icons/square_multiple_16_regular.svg?raw";
 import minimizeGlyph from "@fluentui/svg-icons/icons/subtract_16_regular.svg?raw";
+import outlineGlyph from "@fluentui/svg-icons/icons/text_bullet_list_16_regular.svg?raw";
 // Inlined rather than loaded: the content security policy's img-src has no 'self' (window design
 // spec). Its ids are prefixed for sharing the page's namespace.
 import logo from "../../app/icons/icon.svg?raw";
@@ -36,7 +37,10 @@ import { documentCountsText } from "./counts";
 import { isFullScreen, whenFullScreenChanges } from "./full-screen";
 import { showingWhy } from "./notice";
 import { settingsNow, whenSettingsChange } from "./settings";
-import { whenSettingsFlyoutToggles } from "./settings-flyout";
+import {
+  isTitleBarFlyoutOpen,
+  whenTitleBarFlyoutToggles,
+} from "./title-bar-flyout";
 import {
   keepReadingPosition,
   showsDocument,
@@ -71,9 +75,10 @@ function createTopZone(): HTMLElement {
 
 /**
  * Keeps `bar` in view in full screen while the reader reaches for it (full screen ticket 04): the
- * pointer is in its top zone or over it, the focus is in it, or the settings flyout, which hangs
- * from its gear, is open. Away otherwise, and never away out of full screen. Returns the function
- * that places it again once the window went full screen or left.
+ * pointer is in its top zone or over it, the focus is in it, or the settings flyout or the
+ * Outline, which hang from its buttons, is open (Outline ticket 05). Away otherwise, and never
+ * away out of full screen. Returns the function that places it again once the window went full
+ * screen or left.
  */
 function keepInViewWhileReached(
   bar: HTMLElement,
@@ -81,8 +86,7 @@ function keepInViewWhileReached(
 ): () => void {
   let pointerOn = false;
   let focusIn = false;
-  // The title bar starts before the flyout, which starts closed.
-  let flyoutOpen = false;
+  let flyoutOpen = isTitleBarFlyoutOpen();
   const place = () => {
     const fullScreen = isFullScreen();
     bar.classList.toggle(FULL_SCREEN_CLASS, fullScreen);
@@ -125,11 +129,11 @@ function keepInViewWhileReached(
     },
     { signal },
   );
-  const stopFollowingFlyout = whenSettingsFlyoutToggles((open) => {
+  const stopFollowingFlyouts = whenTitleBarFlyoutToggles((open) => {
     flyoutOpen = open;
     place();
   });
-  signal?.addEventListener("abort", stopFollowingFlyout);
+  signal?.addEventListener("abort", stopFollowingFlyouts);
   return place;
 }
 
@@ -379,6 +383,9 @@ function createZoomLevel(): {
  */
 function createCommandButtons(): HTMLElement {
   const groups: [CommandId, string][][] = [
+    // In a group of its own, first, with the document rather than the window's switches (Outline
+    // spec). It opens the Outline under it (outline.ts, Outline ticket 02).
+    [["outline", outlineGlyph]],
     [
       ["open", openGlyph],
       ["edit", editGlyph],

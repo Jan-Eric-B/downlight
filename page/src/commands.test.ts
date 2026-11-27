@@ -497,7 +497,7 @@ describe("the right-click menu", () => {
     return menuEntryOf(entries, id)?.enabled;
   }
 
-  test("replaces the webview's menu with Back, Forward, Reload, Find, Edit, Open, Paste, Zoom in, Zoom out, Reset zoom, Full width, Keep on top, Full screen, Copy, Copy as Markdown and Settings", async () => {
+  test("replaces the webview's menu with Back, Forward, Reload, Find, Outline, Edit, Open, Paste, Zoom in, Zoom out, Reset zoom, Full width, Keep on top, Full screen, Copy, Copy as Markdown and Settings", async () => {
     // A window without a document.
     app.render_document = () => null;
     await startDocumentView(0);
@@ -517,6 +517,8 @@ describe("the right-click menu", () => {
       command("forward", "Forward", "Alt+Right"),
       command("reload", "Reload", "F5"),
       command("find", "Find", "Ctrl+F"),
+      // Without a document too, where it says why it lists nothing (Outline spec).
+      command("outline", "Outline", "Ctrl+Shift+O"),
       { kind: "separator" },
       command("edit", "Edit", "Ctrl+E"),
       // Choose editor... is in the settings flyout's Edit with now (window design ticket 08).
