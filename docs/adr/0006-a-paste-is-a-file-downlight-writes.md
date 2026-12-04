@@ -1,6 +1,6 @@
 # A paste is a file Downlight writes
 
-Paste writes the clipboard's text to a file in Downlight's own temporary folder (`%TEMP%\Downlight\Pasted\`), and the window shows that file as it shows any document. We chose this because every part of the app knows a document by its file: rendering and link resolution work against the file's folder, History keeps paths, windows are found by a document's key, and watching, Reload, Edit and the title bar's reveal all need the file. With a file, all of them work for a paste unchanged, and the reader can reveal the file from the title bar and keep a copy ([Paste Markdown](../../.scratch/paste-markdown/spec.md)).
+Paste writes the clipboard's text to a file in Downlight's own temporary folder (`%TEMP%\Downlight\Pasted\`), and the window shows that file as it shows any document. We chose this because every part of the app knows a document by its file: rendering and link resolution work against the file's folder, History keeps paths, windows are found by a document's key, and watching, Reload, Edit and the title bar's reveal all need the file. With a file, all of them work for a paste unchanged, and the reader can reveal the file from the title bar and keep a copy ([Paste Markdown](../../.scratch/archive/paste-markdown/spec.md)).
 
 ## Considered options
 

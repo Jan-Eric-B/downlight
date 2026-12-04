@@ -4,7 +4,7 @@
 
 Spec: [Downlight v1](../spec.md)
 
-**Blocked by:** [38](38-a-large-document-s-load-can-be-left.md). After v1.
+**Blocked by:** [38](../../archive/downlight-v1/issues/38-a-large-document-s-load-can-be-left.md). After v1.
 
 **Status:** needs-triage
 
