@@ -709,6 +709,13 @@ fn document_key(document: &Path) -> PathBuf {
     platform::fold_case(resolved)
 }
 
+/// Whether `one` and `other` name the same file, as the table tells two paths to one document
+/// apart: through links, `..`, short names and the case the file system ignores. For Export,
+/// which must never write over the document it was made from (export-html ticket 01).
+pub fn same_file(one: &Path, other: &Path) -> bool {
+    document_key(one) == document_key(other)
+}
+
 impl WindowTable {
     /// What `window` shows, while it shows the document with `key`.
     fn shown_mut(&mut self, window: &str, key: &Path) -> Option<&mut ShownDocument> {

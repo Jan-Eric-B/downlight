@@ -1,0 +1,37 @@
+/* Export (export-html ticket 01): what an exported file adds to github-markdown-css, which export.ts
+   inlines after it. Never the page's own stylesheet: none of Downlight's look goes into the file.
+   The body is the markdown-body, so GitHub's background, light or dark, fills the whole window. */
+
+/* github-markdown-css's suggested wrapper: GitHub's reading width, centered. */
+.markdown-body {
+  box-sizing: border-box;
+  min-width: 200px;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 45px;
+}
+
+@media (max-width: 767px) {
+  .markdown-body {
+    padding: 15px;
+  }
+}
+
+/* ADR 0003, as the view lays them out, so a large file stays quick in the recipient's browser. */
+.markdown-body > * {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 3em;
+}
+
+/* GitHub shows an image whose address ends so only in that theme, as the view does. */
+@media (prefers-color-scheme: light) {
+  .markdown-body img[src$="#gh-dark-mode-only"] {
+    display: none;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .markdown-body img[src$="#gh-light-mode-only"] {
+    display: none;
+  }
+}

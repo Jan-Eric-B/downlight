@@ -154,6 +154,12 @@ impl Documents {
         &self.inner.pastes.folder
     }
 
+    /// Whether `document` is a pasted file, one in the pasted folder, told as deleting tells them:
+    /// Export's dialog starts elsewhere for one (export-html ticket 01).
+    pub fn is_pasted(&self, document: &Path) -> bool {
+        document_key(document).parent() == Some(document_key(self.pasted_folder().path()).as_path())
+    }
+
     /// Waits until every pasted file let go of so far is deleted, or [`FINISH_WAIT`] has passed:
     /// as the process ends, which would otherwise leave the file of the last window closed.
     pub fn finish_deleting_pastes(&self) {

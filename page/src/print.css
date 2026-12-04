@@ -1,0 +1,190 @@
+/* Print (print.ts, print ticket 01): the shown document on paper, or in a PDF, in GitHub's light
+   look whatever the reader's theme, backdrop, accent color, zoom or Full width, and with nothing
+   of what Downlight adds on screen. Print's alone: Export lays out its file its own way and shares
+   only github-markdown-css (export-html ticket 01). */
+
+/* The page's edges: the file's name at the top of each page (print.ts writes that rule as printing
+   starts, since CSS can't read the title) and "3 / 12" at the bottom. Chromium draws margin boxes
+   since 131. It may still add its own header and footer where the margins leave room for them, and
+   the reader can switch those off under "Headers and footers" in the dialog, which remembers it;
+   the ticket's hand check says which it does. */
+@page {
+  margin: 16mm 14mm;
+
+  @top-center {
+    color: #59636e;
+    font:
+      9pt "Segoe UI",
+      sans-serif;
+  }
+
+  @bottom-center {
+    content: counter(page) " / " counter(pages);
+    color: #59636e;
+    font:
+      9pt "Segoe UI",
+      sans-serif;
+  }
+}
+
+@media print {
+  /* The theme reaches the page only as prefers-color-scheme, which stays dark on paper for a reader
+     in the dark theme, so the light values are set here rather than chosen by it: the root's
+     light-dark() colors (document.css, accent.css) by the light scheme, and github-markdown-css's
+     own by its light values, copied from its light block (github-markdown-css 5.9.0). A backdrop
+     draws no background on paper either. */
+  :root,
+  :root.backdrop {
+    color-scheme: light;
+    background: #ffffff;
+  }
+
+  .markdown-body {
+    color-scheme: light;
+    --fgColor-danger: #d1242f;
+    --bgColor-attention-muted: #fff8c5;
+    --bgColor-muted: #f6f8fa;
+    --bgColor-neutral-muted: #818b981f;
+    --borderColor-accent-emphasis: #0969da;
+    --borderColor-attention-emphasis: #9a6700;
+    --borderColor-danger-emphasis: #cf222e;
+    --borderColor-default: #d1d9e0;
+    --borderColor-done-emphasis: #8250df;
+    --borderColor-success-emphasis: #1a7f37;
+    --color-prettylights-syntax-brackethighlighter-angle: #59636e;
+    --color-prettylights-syntax-brackethighlighter-unmatched: #82071e;
+    --color-prettylights-syntax-carriage-return-bg: #cf222e;
+    --color-prettylights-syntax-carriage-return-text: #f6f8fa;
+    --color-prettylights-syntax-comment: #59636e;
+    --color-prettylights-syntax-constant: #0550ae;
+    --color-prettylights-syntax-constant-other-reference-link: #0a3069;
+    --color-prettylights-syntax-entity: #6639ba;
+    --color-prettylights-syntax-entity-tag: #0550ae;
+    --color-prettylights-syntax-invalid-illegal-text: var(--fgColor-danger);
+    --color-prettylights-syntax-keyword: #cf222e;
+    --color-prettylights-syntax-markup-changed-bg: #ffd8b5;
+    --color-prettylights-syntax-markup-changed-text: #953800;
+    --color-prettylights-syntax-markup-deleted-bg: #ffebe9;
+    --color-prettylights-syntax-markup-deleted-text: #82071e;
+    --color-prettylights-syntax-markup-heading: #0550ae;
+    --color-prettylights-syntax-markup-ignored-bg: #0550ae;
+    --color-prettylights-syntax-markup-ignored-text: #d1d9e0;
+    --color-prettylights-syntax-markup-inserted-bg: #dafbe1;
+    --color-prettylights-syntax-markup-inserted-text: #116329;
+    --color-prettylights-syntax-markup-list: #3b2300;
+    --color-prettylights-syntax-meta-diff-range: #8250df;
+    --color-prettylights-syntax-string: #0a3069;
+    --color-prettylights-syntax-string-regexp: #116329;
+    --color-prettylights-syntax-sublimelinter-gutter-mark: #818b98;
+    --color-prettylights-syntax-variable: #953800;
+    --fgColor-accent: #0969da;
+    --fgColor-attention: #9a6700;
+    --fgColor-done: #8250df;
+    --fgColor-muted: #59636e;
+    --fgColor-success: #1a7f37;
+    --bgColor-default: #ffffff;
+    --borderColor-muted: #d1d9e0b3;
+    --color-prettylights-syntax-invalid-illegal-bg: var(--bgColor-danger-muted);
+    --color-prettylights-syntax-markup-bold: #1f2328;
+    --color-prettylights-syntax-markup-italic: #1f2328;
+    --color-prettylights-syntax-storage-modifier-import: #1f2328;
+    --fgColor-default: #1f2328;
+    --focus-outlineColor: var(--borderColor-accent-emphasis);
+    --borderColor-neutral-muted: var(--borderColor-muted);
+  }
+
+  /* GitHub's blue links and its checkboxes, the browser's own, rather than the accent color
+     (document.css). */
+  .markdown-body a {
+    color: var(--fgColor-accent);
+  }
+
+  .markdown-body input[type="checkbox"] {
+    accent-color: auto;
+  }
+
+  /* Only the document goes on paper: none of the page's own parts beside it (the title bar, the
+     find bar, notices, the bubbles, the overview ruler, the flyouts) nor those over it in the
+     scroller (the wait note, the "File deleted or moved" bar), nor the parts it adds in the view
+     (the copy buttons). The selectors are view.ts's SCROLLER_SELECTOR and DOCUMENT_VIEW_SELECTOR
+     and page-parts.ts's PAGE_PARTS_SELECTOR, which print.test.ts checks are here. Important, so
+     that no part's own display, which a later rule may set, ever puts it on paper. */
+  body > :not(.view-scroller),
+  .view-scroller > :not(article.markdown-body),
+  .markdown-body .zeroclipboard-container {
+    display: none !important;
+  }
+
+  /* The scroller would print only what fits in it; on paper the document flows from page to
+     page. */
+  .view-scroller {
+    position: static;
+    overflow: visible;
+  }
+
+  /* Find's matches (document.css) don't print: no fill, and the text in its own color, the
+     originating element's, as currentcolor gives it in a highlight. */
+  ::highlight(find-match),
+  ::highlight(find-current) {
+    background-color: transparent;
+    color: currentcolor;
+  }
+
+  /* The paper's width, set by the page's margins, rather than GitHub's reading width, Full width
+     or the reader's zoom. Its fills (code blocks, table stripes) print as on screen, even with the
+     dialog's "Background graphics" off. */
+  article.markdown-body,
+  :root.full-width article.markdown-body {
+    zoom: 1;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    print-color-adjust: exact;
+  }
+
+  /* ADR 0003's skipped blocks: every block is laid out at its real size, so one the reader never
+     scrolled to prints whole, not at its 3em estimate. */
+  article.markdown-body > * {
+    content-visibility: visible;
+  }
+
+  /* Long code lines wrap, since paper can't scroll. Orphans and widows keep at least six lines of
+     a code block on each side of a page break, so a block under twelve lines never breaks. */
+  .markdown-body pre,
+  .markdown-body .highlight pre {
+    overflow: visible;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    orphans: 6;
+    widows: 6;
+  }
+
+  .markdown-body pre > code {
+    white-space: inherit;
+  }
+
+  /* A real table at most the page's width, its cells wrapping, rather than github-markdown-css's
+     scrolling block, which paper clips. */
+  .markdown-body table {
+    display: table;
+    width: auto;
+    max-width: 100%;
+    overflow: visible;
+  }
+
+  .markdown-body table th,
+  .markdown-body table td {
+    overflow-wrap: anywhere;
+  }
+
+  .markdown-body table tr,
+  .markdown-body img {
+    break-inside: avoid;
+  }
+
+  /* A heading never ends a page: it goes on with the text it heads. */
+  .markdown-body :is(h1, h2, h3, h4, h5, h6) {
+    break-inside: avoid;
+    break-after: avoid;
+  }
+}

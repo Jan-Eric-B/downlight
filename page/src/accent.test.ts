@@ -330,10 +330,33 @@ test("each use of the accent takes its row's role", () => {
   expect(uses).toEqual(ROLE_USES);
 });
 
+/**
+ * `css` without what paper takes from GitHub as it is (print ticket 01): print.css's copy of
+ * github-markdown-css's light values, its accent variables among them, which print.test.ts checks
+ * are GitHub's own, and its rule giving links GitHub's blue whatever the accent color. Every other
+ * stylesheet is left as it is. Each of the two must be there once, so the exemption never grows
+ * to cover another rule.
+ */
+function withoutPapersGitHubValues(file: string, css: string): string {
+  if (file !== "./print.css") return css;
+  let left = withoutComments(css);
+  for (const exempt of [
+    /\.markdown-body \{[^}]*--fgColor-accent: #0969da;[^}]*\}/g,
+    /\.markdown-body a \{\s*color: var\(--fgColor-accent\);\s*\}/g,
+  ]) {
+    expect(left.match(exempt), String(exempt)).toHaveLength(1);
+    left = left.replace(exempt, "");
+  }
+  return left;
+}
+
 test("GitHub's own accent variables stay GitHub's, for its Note alert, and the page uses none of them", () => {
   const stylesheets: [string, string][] = [
     ["./accent.css", accentCss],
-    ...pageStylesheets,
+    ...pageStylesheets.map(([file, css]): [string, string] => [
+      file,
+      withoutPapersGitHubValues(file, css),
+    ]),
   ];
   for (const [file, css] of stylesheets) {
     expect(withoutComments(css), file).not.toMatch(

@@ -1,8 +1,9 @@
 import { askApp, listenToApp, type MenuEntry } from "./app";
-import { canCopyAsMarkdown, copyAsMarkdown } from "./copy-as-markdown";
+import { copyAsMarkdown } from "./copy-as-markdown";
 import { edit } from "./edit";
 import { isEditable } from "./editable";
 import { takeEsc } from "./esc";
+import { exportToHtml } from "./export";
 import { findNext, findPrevious, openFind } from "./find";
 import { isFullScreen, switchFullScreen } from "./full-screen";
 import { isFullWidth, switchFullWidth } from "./full-width";
@@ -11,12 +12,14 @@ import { isKeptOnTop, switchKeepOnTop } from "./keep-on-top";
 import { showingWhy } from "./notice";
 import { open } from "./open";
 import { toggleOutline } from "./outline";
+import { print } from "./print";
 import { whenSettingsChange } from "./settings";
 import { toggleSettingsFlyout } from "./settings-flyout";
 import {
   canStepThroughHistory,
   requestDocument,
   showsDocument,
+  showsRenderedDocument,
   stepThroughHistory,
   whenDocumentShown,
 } from "./view";
@@ -166,6 +169,20 @@ const commands = {
       showingWhy(askApp("paste_clipboard"));
     },
   },
+  // WebView2's Print Preview, which also saves a PDF (print ticket 01). No title bar button.
+  print: {
+    label: "Print...",
+    shortcuts: [{ ctrl: true, key: "p" }],
+    available: showsRenderedDocument,
+    run: print,
+  },
+  // A standalone HTML file of the render in view (export-html ticket 01). No shortcut: Ctrl+S and
+  // Ctrl+Shift+S stay free for saving a copy of the Markdown. No title bar button.
+  exportToHtml: {
+    label: "Export to HTML...",
+    available: showsRenderedDocument,
+    run: exportToHtml,
+  },
   // The app writes the clipboard itself, so a large copy never passes through the page
   // (copy-as-markdown spec); only a selection within one code block, whose Markdown is the text
   // selected, the page writes, as the copy buttons do. Its shortcut is left to a field, which
@@ -174,7 +191,7 @@ const commands = {
     label: "Copy as Markdown",
     shortcuts: [{ ctrl: true, shift: true, key: "c" }],
     leavesEditableFields: true,
-    available: canCopyAsMarkdown,
+    available: showsRenderedDocument,
     run: copyAsMarkdown,
   },
   // Without a document the app has nothing to open; Ctrl+E still asks it, which says so.
@@ -293,6 +310,8 @@ const menu: MenuLine[] = [
   "edit",
   "open",
   "paste",
+  "print",
+  "exportToHtml",
   "separator",
   "zoomIn",
   "zoomOut",

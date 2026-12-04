@@ -274,7 +274,7 @@ Since 2026-11-20 every item below has a ticket of its own, linked from it, and t
 - pasting or dropping Markdown text: [spec](../archive/paste-markdown/spec.md), with dropping text in tickets [03](../archive/paste-markdown/issues/03-downlight-s-own-drop-target-takes-file-drops.md) and [04](../archive/paste-markdown/issues/04-text-dropped-onto-a-window-shows-as-a-paste.md);
 - Copy as Markdown, and as rich text: [ticket](../copy-as-markdown/spec.md);
 - Outline, a flyout of the headings, with heading jump keys (a docked table of contents sidebar was dropped in its grilling, 2026-11-20): [spec](../outline/spec.md);
-- printing and PDF through the webview's print dialog: [ticket](../print/issues/01-print-and-pdf.md);
+- printing and PDF through the webview's print dialog: [ticket](../archive/print/issues/01-print-and-pdf.md);
 - the last 5 documents listed in the empty window, with no automatic reopening, and the reading position kept across launches: [ticket](../recent-documents/issues/01-the-last-5-documents.md).
 
 **Later**, not planned yet:
@@ -298,7 +298,7 @@ Since 2026-11-20 every item below has a ticket of its own, linked from it, and t
 - [right-to-left text](../right-to-left/issues/01-right-to-left-text.md), as GitHub shows it;
 - an [image lightbox](../image-lightbox/spec.md);
 - [About Downlight](../about/issues/01-about.md), with the GPL's notices in the app;
-- [export to HTML](../export-html/issues/01-export-to-html.md);
+- [export to HTML](../archive/export-html/issues/01-export-to-html.md);
 - a [Marp slideshow](../slideshow/issues/01-marp-slideshow.md).
 
 **Out:**

@@ -6,6 +6,8 @@ import "./title-bar.css";
 import "./title-bar-flyout.css";
 import "./settings-flyout.css";
 import "./outline.css";
+// Last, so that paper's rules win over every screen rule they replace.
+import "./print.css";
 import { startAccent } from "./accent";
 import { startBackdrop } from "./backdrop";
 import { startCleanCopy } from "./clean-copy";
@@ -21,6 +23,7 @@ import { startLayout } from "./layout";
 import { startLinks } from "./links";
 import { startOutline } from "./outline";
 import { startOverviewRuler } from "./overview-ruler";
+import { startPrint } from "./print";
 import { startSettings } from "./settings";
 import { startSettingsFlyout } from "./settings-flyout";
 import { epochMs, watchLongTasks } from "./timing";
@@ -43,6 +46,7 @@ startTitleBar();
 // `aria-expanded` only as it starts.
 startSettingsFlyout();
 startCommands();
+startPrint();
 startCleanCopy();
 startTaggingDrags();
 startLinks();

@@ -10,11 +10,11 @@ import {
   type Step,
   type Steps,
 } from "./app";
-import { addCopyButtons } from "./copy";
 import { takeEsc } from "./esc";
 import { WindowHistory, type Line } from "./history";
 import { noticeContent, showingWhy, showNotice } from "./notice";
 import { open } from "./open";
+import { withPageParts } from "./page-parts";
 import {
   afterNextFrame,
   lineToEditAt,
@@ -24,13 +24,7 @@ import {
   scrollToTop,
   type ScrolledView,
 } from "./reading-position";
-import {
-  makeTickable,
-  NO_TICKS,
-  readTicks,
-  restoreTicks,
-  type Ticks,
-} from "./ticks";
+import { NO_TICKS, readTicks, restoreTicks, type Ticks } from "./ticks";
 import {
   epochMs,
   markFirstPaint,
@@ -184,6 +178,8 @@ export function whenDocumentShown(listener: ShownListener): () => void {
 
 /** What the rest of the page asks of the started view. */
 interface StartedView {
+  /** The view that shows the rendered document (`DOCUMENT_VIEW_SELECTOR`). */
+  view: Element;
   request: () => Promise<void>;
   showing: () => number | null;
   document: () => ShownDocument | null;
@@ -222,6 +218,31 @@ export function showingInView(): number | null {
  */
 export function showsDocument(): boolean {
   return (theView?.document() ?? null) !== null;
+}
+
+/**
+ * Whether the view shows a rendered document, also one under the wait note of another document on
+ * its way: what Copy as Markdown copies from and Print prints (print ticket 01). False while it
+ * shows the empty state, why a document can't be shown or nothing yet, or hasn't started.
+ */
+export function showsRenderedDocument(): boolean {
+  return renderInView() !== null;
+}
+
+/**
+ * The rendered document in view: its showing, its file, whose name Print gives the printed pages
+ * (print ticket 01) and Export its title (export-html ticket 01), and the view that shows it. Null
+ * while `showsRenderedDocument` is false.
+ */
+export function renderInView(): {
+  showing: number;
+  file: DocumentFile;
+  view: Element;
+} | null {
+  const showing = showingInView();
+  const file = theView?.document()?.file;
+  if (showing === null || !theView || !file) return null;
+  return { showing, file, view: theView.view };
 }
 
 /**
@@ -479,20 +500,6 @@ function placementFor(
         steps,
       };
   }
-}
-
-/**
- * Parses the core's rendered HTML into the view's next content and prepares it as every render
- * is, with copy buttons on its code blocks (ticket 07) and tickable task items (ticket 13). The
- * template's content is inert: its images load only once it is in the view.
- */
-function prepare(html: string): DocumentFragment {
-  const parsed = document.createElement("template");
-  // The HTML comes only from the core's render, never from the page.
-  parsed.innerHTML = html;
-  addCopyButtons(parsed.content);
-  makeTickable(parsed.content);
-  return parsed.content;
 }
 
 /** What a window without a document shows: a way to open one. */
@@ -770,7 +777,7 @@ export async function startDocumentView(
       given === null
         ? null
         : "html" in given
-          ? prepare(given.html)
+          ? withPageParts(given.html)
           : noticeContent(given.why);
     if (outcome.reason === "reload") {
       // Parsed in a task and a frame of its own, apart from the swap and the layout for the
@@ -899,6 +906,7 @@ export async function startDocumentView(
   };
 
   theView = {
+    view,
     request,
     showing: () => showing,
     document: () => shownDocument,

@@ -3,6 +3,7 @@ import { codeHolding, codeLinesLeftOut, selectedCode } from "./copy-code-block";
 import { copyCode } from "./copy";
 import { cellHolding, cellSpan, rowsLeftOut, tableHolding } from "./copy-table";
 import { showingWhy } from "./notice";
+import { PAGE_PARTS_SELECTOR } from "./page-parts";
 import { lineRangeOf, type LineRange } from "./sourcepos";
 import { DOCUMENT_VIEW_SELECTOR, selectionInView, showingInView } from "./view";
 
@@ -25,19 +26,14 @@ import { DOCUMENT_VIEW_SELECTOR, selectionInView, showingInView } from "./view";
 const BLOCK_SELECTOR = "[data-sourcepos]";
 
 /**
- * Selects what the page adds to the document view, whose text is none of the document's. Neither
- * holds text yet, but a part the page adds with text of its own must be listed here, or a
- * selection over it copies lines it doesn't come from.
+ * Selects what holds none of the document's text in the view: the page's parts (`page-parts.ts`),
+ * and the heading anchors the render adds. Neither holds text yet, but a part with text of its own
+ * would otherwise copy lines it doesn't come from.
  */
-const OWN_PARTS_SELECTOR = ".zeroclipboard-container, a.anchor";
+const OWN_PARTS_SELECTOR = `${PAGE_PARTS_SELECTOR}, a.anchor`;
 
 /** No pieces: the whole file. */
 const WHOLE_FILE: Piece[] = [];
-
-/** Whether Copy as Markdown can run now: while the view shows a document's render. */
-export function canCopyAsMarkdown(): boolean {
-  return showingInView() !== null;
-}
 
 /**
  * Asks the app to copy the Markdown of what the selection holds in the document view, or of the

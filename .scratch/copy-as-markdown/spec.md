@@ -185,7 +185,7 @@ The whitespace every copied line starts with is dropped, so a nested list pastes
 - Keeping code highlighting colors, or any of Downlight's look, in the rich copy.
 - Embedding images in the rich copy's HTML (as `data:` URLs): local images go by their file path.
 - Writing Markdown from what is shown (ticks as ticked, a table as sorted): that is the converter's question (`.scratch/converter/`).
-- Exporting a document as an HTML file: its own ticket (`.scratch/export-html/`).
+- Exporting a document as an HTML file: its own ticket (`.scratch/archive/export-html/`).
 - A title bar button for either copy.
 - Other systems: they keep the plain fallback until their ports. The rich copy is the page's and works wherever the page runs.
 

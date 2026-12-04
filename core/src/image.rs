@@ -68,6 +68,32 @@ pub fn local_image(url_path: &str, files: &impl FileSystem) -> Option<LocalImage
     }
 }
 
+/// The image candidates of `srcset`, each its URL and its descriptors (`2x`, `300w`), the empty
+/// string for none: for rendering, which decides where each image loads from, and for the app's
+/// Export (export-html ticket 01), which embeds the local ones. A URL runs to the next whitespace,
+/// and its descriptors up to the next comma, as the HTML spec reads them; so a `data:` URL keeps
+/// its comma.
+pub fn srcset_candidates(srcset: &str) -> impl Iterator<Item = (&str, &str)> {
+    let mut rest = srcset;
+    std::iter::from_fn(move || {
+        rest = rest.trim_start_matches(|c: char| c.is_ascii_whitespace() || c == ',');
+        if rest.is_empty() {
+            return None;
+        }
+        let url_end = rest
+            .find(|c: char| c.is_ascii_whitespace())
+            .unwrap_or(rest.len());
+        let (url, after_url) = rest.split_at(url_end);
+        if url.ends_with(',') {
+            rest = after_url;
+            return Some((url.trim_end_matches(','), ""));
+        }
+        let end = after_url.find(',').unwrap_or(after_url.len());
+        rest = &after_url[end..];
+        Some((url, after_url[..end].trim()))
+    })
+}
+
 /// Where a document's images load from.
 pub(crate) struct ImageSources<F> {
     /// The document's folder as a `file:` URL, against which relative images resolve.
@@ -122,37 +148,18 @@ impl<F: FileSystem> ImageSources<F> {
     }
 
     /// `srcset` with each image's URL as [`source`](Self::source) gives it, leaving out the images
-    /// that must not load, or None when none is left. Each candidate is a URL, which runs to the
-    /// next whitespace, and its descriptors (`2x`, `300w`) up to the next comma, as the HTML spec
-    /// reads them; so a `data:` URL keeps its comma.
+    /// that must not load, or None when none is left.
     pub(crate) fn srcset(&self, srcset: &str) -> Option<String> {
-        let mut candidates = Vec::new();
-        let mut rest = srcset;
-        loop {
-            rest = rest.trim_start_matches(|c: char| c.is_ascii_whitespace() || c == ',');
-            if rest.is_empty() {
-                break;
-            }
-            let url_end = rest
-                .find(|c: char| c.is_ascii_whitespace())
-                .unwrap_or(rest.len());
-            let (url, after_url) = rest.split_at(url_end);
-            let (url, descriptors) = if url.ends_with(',') {
-                rest = after_url;
-                (url.trim_end_matches(','), "")
-            } else {
-                let end = after_url.find(',').unwrap_or(after_url.len());
-                rest = &after_url[end..];
-                (url, after_url[..end].trim())
-            };
-            if let Some(source) = self.source(url) {
-                candidates.push(if descriptors.is_empty() {
+        let candidates: Vec<_> = srcset_candidates(srcset)
+            .filter_map(|(url, descriptors)| {
+                let source = self.source(url)?;
+                Some(if descriptors.is_empty() {
                     source
                 } else {
                     format!("{source} {descriptors}")
-                });
-            }
-        }
+                })
+            })
+            .collect();
         (!candidates.is_empty()).then(|| candidates.join(", "))
     }
 
@@ -199,6 +206,21 @@ impl<F: FileSystem> ImageSources<F> {
     }
 }
 
+/// A local image's address as rendering writes it (`local_source`), read back: the URL path that
+/// [`local_image`] resolves, and the fragment, `#` and all, or the empty string. None for any
+/// address not at the image scheme's `origin`, such as a remote image's. The query, the time the
+/// file was last saved, is left out: it means nothing once the file is read. For the app's Export
+/// (export-html ticket 01), which embeds the image the address names and keeps its fragment.
+pub fn image_scheme_path<'a>(address: &'a str, origin: &str) -> Option<(&'a str, &'a str)> {
+    let rest = address.strip_prefix(origin)?;
+    if !rest.starts_with('/') {
+        return None;
+    }
+    let path_end = rest.find(['?', '#']).unwrap_or(rest.len());
+    let fragment = rest.find('#').map_or("", |at| &rest[at..]);
+    Some((&rest[..path_end], fragment))
+}
+
 // Windows paths: v1 ships for Windows only, and drive letters and network shares are Windows'.
 // Two attributes, not `all(test, windows)`: Clippy's allows for tests (clippy.toml) count a
 // module as tests only by a `cfg(test)` of its own.
@@ -208,7 +230,7 @@ mod tests {
     use std::path::Path;
     use std::time::{Duration, SystemTime};
 
-    use super::local_image;
+    use super::{image_scheme_path, local_image};
     use crate::Leave;
     use crate::files::fake::FakeFiles;
     use crate::render;
@@ -317,6 +339,46 @@ mod tests {
         assert_eq!(url.query(), Some("modified=1700000000000000100"));
         let image = local_image(url.path(), &FakeFiles::default()).unwrap();
         assert_eq!(image.path(), Path::new(r"C:\docs\guide\img\logo.png"));
+    }
+
+    // Export reads each address back to embed its file (export-html ticket 01).
+    #[test]
+    fn image_url_read_back_gives_the_path_the_image_scheme_serves_and_its_fragment() {
+        let files = FakeFiles::default().modified_at(r"C:\docs\my logo ä.png", saved_at(0));
+        let html = html_with(
+            "![Logo](<../my logo ä.png?raw=true#gh-dark-mode-only>) ![Plain](img/logo.png)\n",
+            files,
+        );
+        let sources: Vec<_> = html
+            .split('"')
+            .filter(|part| part.starts_with(ORIGIN))
+            .collect();
+        let read_back: Vec<_> = sources
+            .iter()
+            .map(|src| image_scheme_path(src, ORIGIN))
+            .collect();
+        assert_eq!(
+            read_back,
+            [
+                Some(("/C:/docs/my%20logo%20%C3%A4.png", "#gh-dark-mode-only")),
+                Some(("/C:/docs/guide/img/logo.png", "")),
+            ],
+            "{html}"
+        );
+        let image = local_image("/C:/docs/my%20logo%20%C3%A4.png", &FakeFiles::default()).unwrap();
+        assert_eq!(image.path(), Path::new(r"C:\docs\my logo ä.png"));
+    }
+
+    #[test]
+    fn address_not_at_the_image_scheme_reads_back_as_none() {
+        for address in [
+            "https://example.com/logo.png",
+            "data:image/png;base64,iVBORw0KGgo=",
+            "http://image.localhost.example.com/logo.png",
+            "http://image.localhost",
+        ] {
+            assert_eq!(image_scheme_path(address, ORIGIN), None, "{address}");
+        }
     }
 
     #[test]

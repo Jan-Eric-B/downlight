@@ -9,10 +9,13 @@ publish.workspace = true
 tauri-build = { version = "2.7.4", features = [] }
 
 [dependencies]
+# Export's embedded images, as `data:` URLs (export-html ticket 01). Already in the tree through
+# Tauri (plist), so it adds no crate.
+base64 = "0.23.1"
 downlight-core = { path = "../core" }
 # Watching a document's folder for saves (ticket 10).
 notify = "8.2.2"
-# The open dialog. No default features: they are Linux's portal and Wayland, which the Linux port
+# The open and save dialogs. No default features: they are Linux's portal and Wayland, which the Linux port
 # adds back.
 rfd = { version = "0.18.0", default-features = false }
 serde = "1.0.229"

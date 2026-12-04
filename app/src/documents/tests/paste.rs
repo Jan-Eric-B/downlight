@@ -656,3 +656,18 @@ fn dropped_text_is_deleted_when_its_window_closes() {
     documents.forget(&window);
     assert!(!folder.has(&documents, DROPPED));
 }
+
+// Export's dialog starts in Documents for a paste, whose folder is Downlight's own
+// (export-html ticket 01).
+#[test]
+fn a_paste_is_told_apart_from_a_document_outside_the_pasted_folder() {
+    let folder = TestFolder::new("is-pasted");
+    let (documents, _) = folder.documents();
+    let window = open_empty(&documents);
+    paste_into(&documents, &window);
+    assert!(documents.is_pasted(&folder.file(FIRST)));
+    let notes = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("core/tests/fixtures/notes.md");
+    assert!(!documents.is_pasted(&notes));
+}
