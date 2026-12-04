@@ -4,8 +4,9 @@
 //! page without their paths, and registers one that reads the paths itself, and the text of a
 //! drag without any, which wry's drop target refuses.
 //!
-//! All of it runs on the main thread: Tauri runs `with_webview`'s closure there, the webview's
-//! windows that take drops belong to it, and OLE calls a drop target on its window's thread. Only
+//! All of it runs on the main thread: Tauri runs `with_webview`'s closure there, and OLE calls a
+//! drop target on the thread that registered it, also on the webview's windows that belong to
+//! WebView2's own processes rather than to the main thread (`register_in_webview_process`). Only
 //! copying a text drop's text out of the drag's memory, which grows with its size, is left to the
 //! background task that shows it.
 
@@ -14,7 +15,7 @@ use std::ffi::OsString;
 use std::mem::ManuallyDrop;
 use std::os::windows::ffi::OsStringExt as _;
 use std::path::PathBuf;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::OnceLock;
 
 use tauri::{Manager, Runtime, WebviewWindow, WebviewWindowBuilder};
@@ -42,8 +43,16 @@ use windows_core::{BOOL, Interface as _, PCWSTR, Ref, implement, w};
 use super::global_memory::{LockedGlobal, OwnedGlobal};
 use crate::open::{DRAG_TAG, Dropped, DroppedText};
 
-/// What a drop onto a window's page is handed to.
-type OnDrop = Rc<dyn Fn(Dropped)>;
+/// What the drop targets of one window's page share. The webview's container owns it, and the
+/// targets only reach it while it is there: a target on one of WebView2's windows can outlive
+/// its window, unrevoked (see [`register_in_webview_process`]), and then holds nothing of the
+/// app's.
+struct Page {
+    /// What a drop onto the page is handed to.
+    dropped: Box<dyn Fn(Dropped)>,
+    /// The label of the window whose page this is, which refuses the drags its page tagged.
+    label: Box<str>,
+}
 
 /// The clipboard format Chromium writes every custom `dataTransfer` type of a drag that starts in
 /// a page into (`DataTransferCustomType` in Chromium's `clipboard_format_type_win.cc`): one format
@@ -60,6 +69,10 @@ static CHROMIUM_CUSTOM_DATA_FORMAT: OnceLock<Option<u16>> = OnceLock::new();
 /// any constant does.
 const REVOKE_ON_DESTROY: usize = 1;
 
+/// The id of the subclass on the webview's container that owns its [`Page`] and lets go of it as
+/// the container goes.
+const LET_GO_ON_DESTROY: usize = 2;
+
 /// Turns Tauri's native drop off for a window, so that WebView2's own drop target is there for
 /// [`add_drop_target`] to replace: wry's would refuse every drag without file paths.
 pub fn with_drop_target<'a, R: Runtime, M: Manager<R>>(
@@ -75,9 +88,11 @@ pub fn with_drop_target<'a, R: Runtime, M: Manager<R>>(
 /// one that started in this window's page, which tags it (`open::DRAG_TAG`). The window shows no
 /// highlight.
 ///
-/// Each of the webview's windows gets a drop target of its own, which lives until that window is
-/// destroyed: OLE holds the only reference to it from `RegisterDragDrop` until `RevokeDragDrop`
-/// in the window's `WM_DESTROY`, and `dropped` goes with the last of them. OLE is initialized on
+/// Each of the webview's windows gets a drop target of its own, this thread's and WebView2's
+/// processes' alike: OLE holds the only reference to it from `RegisterDragDrop` until
+/// `RevokeDragDrop`, in the `WM_DESTROY` of the window, or for WebView2's, of the window of this
+/// thread they are inside. A target on a WebView2 window whose process ended first stays with
+/// OLE, holding only a `Weak` of the page. `dropped` goes with the container. OLE is initialized on
 /// the main thread by tao, which does so for every window it creates with its own drag and drop
 /// on, as Tauri leaves it (that is the window's, apart from the webview's handler).
 ///
@@ -100,18 +115,89 @@ pub fn add_drop_target(window: &WebviewWindow, dropped: impl Fn(Dropped) + Send 
         if unsafe { controller.ParentWindow(&mut container) }.is_err() {
             return;
         }
-        let dropped: OnDrop = Rc::new(dropped);
-        let label: Rc<str> = Rc::from(label);
-        for window in windows_of_this_thread_in(container) {
-            register(window, &dropped, &label);
+        let page = Page {
+            dropped: Box::new(dropped),
+            label: label.into(),
+        };
+        let Some(page) = keep_until_destroyed(container, page) else {
+            return;
+        };
+        for window in windows_in(container) {
+            if is_this_threads(window) {
+                register(window, &page);
+            } else {
+                register_in_webview_process(window, &page);
+            }
         }
     });
 }
 
-/// The windows inside `container`, at any depth, that belong to this thread. WebView2's windows
-/// of its own processes are among them, and OLE takes no drop target for those, nor Windows a
-/// subclass.
-fn windows_of_this_thread_in(container: HWND) -> Vec<HWND> {
+/// Gives `page` to `container` to keep until it is destroyed, and gives back what the targets
+/// reach it by; None should the container take no subclass, and then nothing takes a drop.
+fn keep_until_destroyed(container: HWND, page: Page) -> Option<Weak<Page>> {
+    let page = Rc::new(page);
+    let reached = Rc::downgrade(&page);
+    let kept = Rc::into_raw(page);
+    // SAFETY: `container` belongs to this thread, as Windows requires of a subclass, and the
+    // procedure lives as long as the process. It takes back the reference `kept` holds.
+    if unsafe {
+        SetWindowSubclass(
+            container,
+            Some(let_go_on_destroy),
+            LET_GO_ON_DESTROY,
+            kept as usize,
+        )
+    }
+    .as_bool()
+    {
+        Some(reached)
+    } else {
+        // SAFETY: `kept` came from `Rc::into_raw` above, and the subclass that would own it isn't
+        // there.
+        drop(unsafe { Rc::from_raw(kept) });
+        None
+    }
+}
+
+/// Lets go of the container's [`Page`] as it goes. The targets on the windows inside it are gone
+/// by then: the webview's windows are destroyed ahead of their container, and each revokes its
+/// own and WebView2's inside it (`revoke_on_destroy`).
+unsafe extern "system" fn let_go_on_destroy(
+    container: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    _id: usize,
+    page: usize,
+) -> LRESULT {
+    if message == WM_DESTROY {
+        // SAFETY: the subclass set in `keep_until_destroyed`, on this thread, and `page` is the
+        // reference it was given from `Rc::into_raw`, taken back only here, once.
+        unsafe {
+            let _ = RemoveWindowSubclass(container, Some(let_go_on_destroy), LET_GO_ON_DESTROY);
+            drop(Rc::from_raw(page as *const Page));
+        }
+    }
+    // SAFETY: the arguments are the message's own.
+    unsafe { DefSubclassProc(container, message, wparam, lparam) }
+}
+
+/// Revokes the targets on WebView2's windows still inside `window`, which is being destroyed:
+/// Windows destroys the windows inside one only after its WM_DESTROY. A window without a target,
+/// as after an earlier revoke, answers so.
+fn revoke_webview_windows_in(window: HWND) {
+    for window in windows_in(window)
+        .into_iter()
+        .filter(|&window| !is_this_threads(window))
+    {
+        // SAFETY: a plain call on the main thread, which registered the target.
+        let _ = unsafe { RevokeDragDrop(window) };
+    }
+}
+
+/// The windows inside `container`, at any depth: this thread's, and WebView2's of its own
+/// processes, which draw the page.
+fn windows_in(container: HWND) -> Vec<HWND> {
     unsafe extern "system" fn collect(window: HWND, windows: LPARAM) -> BOOL {
         // SAFETY: `windows` is the vector EnumChildWindows was given below, which lives through
         // the call and is borrowed nowhere else meanwhile.
@@ -127,20 +213,42 @@ fn windows_of_this_thread_in(container: HWND) -> Vec<HWND> {
             LPARAM(std::ptr::from_mut(&mut windows) as isize),
         )
     };
-    // SAFETY: a plain call.
-    let thread = unsafe { GetCurrentThreadId() };
-    windows.retain(|&window| {
-        // SAFETY: a plain call; a window that is gone meanwhile answers thread 0, which is no
-        // thread.
-        unsafe { GetWindowThreadProcessId(window, None) == thread }
-    });
     windows
+}
+
+/// Whether `window` belongs to this thread, as a subclass requires; a window that is gone
+/// meanwhile answers thread 0, which is no thread.
+fn is_this_threads(window: HWND) -> bool {
+    // SAFETY: plain calls.
+    unsafe { GetWindowThreadProcessId(window, None) == GetCurrentThreadId() }
+}
+
+/// A drop target of Downlight's own for one of `page`'s windows.
+fn new_target(page: &Weak<Page>) -> IDropTarget {
+    DropTarget {
+        page: Weak::clone(page),
+        drag: RefCell::new(None),
+    }
+    .into()
+}
+
+/// Puts `target` on `window` in place of the target there, if any, and gives whether it is on.
+/// Only a window that is gone meanwhile (DRAGDROP_E_INVALIDHWND) gets no target. Any other answer
+/// to the revoke still registers one, as wry does: a window WebView2 registered no target on
+/// answers DRAGDROP_E_NOTREGISTERED, and needs one too.
+fn replace_target(window: HWND, target: &IDropTarget) -> bool {
+    // SAFETY: plain calls on the main thread, on which tao has initialized OLE.
+    unsafe {
+        let gone =
+            matches!(RevokeDragDrop(window), Err(error) if error.code() == DRAGDROP_E_INVALIDHWND);
+        !gone && RegisterDragDrop(window, target).is_ok()
+    }
 }
 
 /// Puts a drop target of Downlight's own on `window` in place of WebView2's, revoked again as the
 /// window goes. The subclass comes first and goes again should registering fail, so a window
 /// never keeps a target that nothing revokes.
-fn register(window: HWND, dropped: &OnDrop, label: &Rc<str>) {
+fn register(window: HWND, page: &Weak<Page>) {
     // SAFETY: `window` belongs to this thread, as Windows requires of a subclass, and the
     // procedure lives as long as the process.
     if !unsafe { SetWindowSubclass(window, Some(revoke_on_destroy), REVOKE_ON_DESTROY, 0) }
@@ -148,29 +256,32 @@ fn register(window: HWND, dropped: &OnDrop, label: &Rc<str>) {
     {
         return;
     }
-    let target: IDropTarget = DropTarget {
-        dropped: Rc::clone(dropped),
-        label: Rc::clone(label),
-        drag: RefCell::new(None),
-    }
-    .into();
-    // SAFETY: plain calls on a window of this thread, on which tao has initialized OLE.
-    let replaced = unsafe {
-        // Only a window that is gone meanwhile (DRAGDROP_E_INVALIDHWND) gets no target. Any other
-        // answer still registers one, as wry does: a window WebView2 registered no target on
-        // answers DRAGDROP_E_NOTREGISTERED, and needs one too.
-        let gone =
-            matches!(RevokeDragDrop(window), Err(error) if error.code() == DRAGDROP_E_INVALIDHWND);
-        !gone && RegisterDragDrop(window, &target).is_ok()
-    };
-    if !replaced {
+    if !replace_target(window, &new_target(page)) {
         // SAFETY: the subclass set above, on this thread.
         let _ = unsafe { RemoveWindowSubclass(window, Some(revoke_on_destroy), REVOKE_ON_DESTROY) };
     }
 }
 
-/// Lets go of a window's drop target while the window is still there to revoke it from:
-/// `RevokeDragDrop` releases OLE's reference, the only one, and with it the target.
+/// Puts a drop target of Downlight's own on `window`, one of WebView2's windows of its own
+/// processes. The page is drawn in them, so the pointer over the page is over one of them, and
+/// OLE looks for a target only on that window and its ancestors of the same process: the targets
+/// on this thread's windows above them are never reached, and only a drop over the title bar was
+/// taken. Chromium leaves them without a target of its own once external drops are off.
+///
+/// Windows subclasses no window of another process, so the window of this thread that WebView2's
+/// windows are inside (WebView2's host, `Chrome_WidgetWin_0`) revokes their targets as it goes
+/// (`revoke_on_destroy`), while they are still there, as Windows destroys the windows inside one
+/// only after its WM_DESTROY. The container can't: the host is destroyed ahead of it, and nothing
+/// is left inside it by its WM_DESTROY. Should a WebView2 window go first all the same, as when
+/// its process ends, its target stays with OLE, but it reaches the page only while the container
+/// keeps it, so all that stays is the target itself.
+fn register_in_webview_process(window: HWND, page: &Weak<Page>) {
+    replace_target(window, &new_target(page));
+}
+
+/// Lets go of a window's drop target, and of those on WebView2's windows inside it, while the
+/// windows are still there to revoke them from: `RevokeDragDrop` releases OLE's reference, the
+/// only one, and with it the target.
 unsafe extern "system" fn revoke_on_destroy(
     window: HWND,
     message: u32,
@@ -180,6 +291,7 @@ unsafe extern "system" fn revoke_on_destroy(
     _data: usize,
 ) -> LRESULT {
     if message == WM_DESTROY {
+        revoke_webview_windows_in(window);
         // SAFETY: plain calls on the window being destroyed, which is still valid during
         // WM_DESTROY, on its thread. Should WebView2 have revoked the target first, the revoke
         // answers that none is registered.
@@ -192,13 +304,13 @@ unsafe extern "system" fn revoke_on_destroy(
     unsafe { DefSubclassProc(window, message, wparam, lparam) }
 }
 
-/// The drop target on one of a webview's windows. Not agile: it holds `Rc`s and cells, and OLE
-/// calls it only on its window's thread, the main thread.
+/// The drop target on one of a webview's windows. Not agile: it holds a `Weak` and cells, and
+/// OLE calls it only on the main thread, which registered it: on a window of WebView2's own
+/// processes too, since COM brings the call to a target's apartment.
 #[implement(IDropTarget, Agile = false)]
 struct DropTarget {
-    dropped: OnDrop,
-    /// The label of the window whose page this is, which refuses the drags its page tagged.
-    label: Rc<str>,
+    /// The page while its container keeps it; once it is gone, every drag is refused.
+    page: Weak<Page>,
     /// What the drag over the window carries, kept from `DragEnter` until `DragLeave` or `Drop`
     /// when the window takes it. Each `DragEnter` reads the drag afresh, so a drag that leaves and
     /// comes back has its source copy its text again, on the main thread: the cursor rule (text of
@@ -218,10 +330,11 @@ impl IDropTarget_Impl for DropTarget_Impl {
         effect: *mut DROPEFFECT,
     ) -> windows_core::Result<()> {
         // A drag the window can't copy is never taken, so its data isn't read at all.
-        let drag = if allows_copy(effect) {
-            data.as_ref().and_then(|data| Drag::onto(data, &self.label))
-        } else {
-            None
+        let drag = match self.page.upgrade() {
+            Some(page) if allows_copy(effect) => {
+                data.as_ref().and_then(|data| Drag::onto(data, &page.label))
+            }
+            _ => None,
         };
         answer(effect, drag.is_some());
         // Replacing a drag an earlier DragEnter kept releases its medium.
@@ -256,10 +369,14 @@ impl IDropTarget_Impl for DropTarget_Impl {
         // dropped. A text drop's memory goes along with what is dropped, for the background task
         // that shows it to copy the text out of. The effect tells the source what became of its
         // data: left unset it would still hold every effect the source allows, a move among them.
-        let drag = self.drag.take();
+        let page = self.page.upgrade();
+        let drag = self.drag.take().filter(|_| page.is_some());
         let copies = answer(effect, drag.is_some());
-        if let Some(dropped) = drag.filter(|_| copies).and_then(Drag::take) {
-            (self.dropped)(dropped);
+        if let Some(page) = page
+            && copies
+            && let Some(dropped) = drag.and_then(Drag::take)
+        {
+            (page.dropped)(dropped);
         }
         Ok(())
     }
