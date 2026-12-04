@@ -11,7 +11,7 @@ Spec: none yet. Grill it first (`/grill-with-docs`). From the v1 spec's Out of S
 - [ ] Grill it before planning. Open questions:
   - Which choices: font family (system, serif, the reader's own), size beside zoom, line height, paragraph spacing, wrapping code? Each one moves away from GitHub's look, which is the point of Downlight's.
   - **Wrapping long code lines** (the owner wants it): a switch that wraps code blocks' long lines instead of scrolling them sideways. Does it apply to every code block or only ones wider than the column, and does the **Highlight limit**'s plain code wrap too?
-  - Not the reading width: the owner dropped a width of the reader's own (`.scratch/reading-width/issues/01-reading-width.md`, wontfix); GitHub's reading width and **Full width** stay.
+  - Not the reading width: the owner dropped a width of the reader's own (`.scratch/archive/reading-width/issues/01-reading-width.md`, wontfix); GitHub's reading width and **Full width** stay.
   - Where they live: the settings flyout's "View" group (from the **Overview ruler**), or a reader panel of their own as mdhero has.
   - Every change keeps the **Reading position**, as zoom and **Full width** do.
 

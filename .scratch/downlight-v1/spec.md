@@ -270,9 +270,9 @@ Since 2026-11-20 every item below has a ticket of its own, linked from it, and t
 
 **v1.x**, the next releases:
 
-- full width, Keep on top, full screen (full width and Keep on top moved into v1 with [Window design](../window-design/spec.md); edit at the reading line moved into v1 with ticket 35); full screen: [ticket](../full-screen/issues/01-full-screen.md);
-- pasting or dropping Markdown text: [spec](../paste-markdown/spec.md), with dropping text in tickets [03](../paste-markdown/issues/03-downlight-s-own-drop-target-takes-file-drops.md) and [04](../paste-markdown/issues/04-text-dropped-onto-a-window-shows-as-a-paste.md);
-- Copy as Markdown, and as rich text: [ticket](../copy-as-markdown/issues/01-copy-as-markdown.md);
+- full width, Keep on top, full screen (full width and Keep on top moved into v1 with [Window design](../window-design/spec.md); edit at the reading line moved into v1 with ticket 35); full screen: [ticket](../archive/full-screen/spec.md);
+- pasting or dropping Markdown text: [spec](../archive/paste-markdown/spec.md), with dropping text in tickets [03](../archive/paste-markdown/issues/03-downlight-s-own-drop-target-takes-file-drops.md) and [04](../archive/paste-markdown/issues/04-text-dropped-onto-a-window-shows-as-a-paste.md);
+- Copy as Markdown, and as rich text: [ticket](../copy-as-markdown/spec.md);
 - Outline, a flyout of the headings, with heading jump keys (a docked table of contents sidebar was dropped in its grilling, 2026-11-20): [spec](../outline/spec.md);
 - printing and PDF through the webview's print dialog: [ticket](../print/issues/01-print-and-pdf.md);
 - the last 5 documents listed in the empty window, with no automatic reopening, and the reading position kept across launches: [ticket](../recent-documents/issues/01-the-last-5-documents.md).
@@ -287,7 +287,7 @@ Since 2026-11-20 every item below has a ticket of its own, linked from it, and t
 - sorting a document's tables, its own feature ([Table sorting](../table-sorting/spec.md)), with [filtering rows](../table-sorting/issues/06-filter-a-table-s-rows.md) and [a sticky header](../table-sorting/issues/07-a-long-table-s-header-sticks.md) after it;
 - other formats: CSV/TSV as a table and SVG as an image first, then JSON and XML as collapsible trees. Downlight shows up in "Open with" for them but never asks to be their default app: [first](../other-formats/issues/01-csv-tsv-and-svg.md), [then](../other-formats/issues/02-json-and-xml.md). Added 2026-11-20 from [research on other viewers](../other-formats/research.md): [code and plain text as highlighted text](../other-formats/issues/03-text-and-code.md) instead of as Markdown, which sets up the format choice, and [Jupyter notebooks](../other-formats/issues/04-jupyter-notebooks.md);
 - a Word, PDF and PowerPoint converter, as a separate optional component: [ticket](../converter/issues/01-word-pdf-and-powerpoint-converter.md);
-- reader settings, with wrapping long code lines: [ticket](../reader-settings/issues/01-reader-settings.md) (a reading width of the reader's own was [dropped](../reading-width/issues/01-reading-width.md) 2026-11-20);
+- reader settings, with wrapping long code lines: [ticket](../reader-settings/issues/01-reader-settings.md) (a reading width of the reader's own was [dropped](../archive/reading-width/issues/01-reading-width.md) 2026-11-20);
 - writing ticks to the file, opt-in: [ticket](../writing-ticks/issues/01-writing-ticks-to-the-file.md);
 - opening non-Markdown local files with their default app, opt-in: [ticket](../local-files/issues/01-open-local-files-with-their-default-app.md);
 - the macOS port with vibrancy, and the Linux port: [macOS](../macos-port/issues/01-macos-port.md), [Linux](../linux-port/issues/01-linux-port.md);
@@ -308,7 +308,7 @@ Since 2026-11-20 every item below has a ticket of its own, linked from it, and t
 - reading from stdin or a `--text` argument;
 - opening URLs;
 - TOML front matter;
-- tabs (moved from Later 2026-11-20, [ticket](../tabs/issues/01-tabs.md) wontfix): one window per document stays, as ADR 0001 decides;
+- tabs (moved from Later 2026-11-20, [ticket](../archive/tabs/issues/01-tabs.md) wontfix): one window per document stays, as ADR 0001 decides;
 - a theme override and an accent color (reversed 2026-11-13: [Window design](../window-design/spec.md) adds both, with a title bar, its buttons and a settings flyout);
 - WinDown's code, rules and backlog. Downlight is a new app and ports nothing.
 

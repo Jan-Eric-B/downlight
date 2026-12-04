@@ -2,11 +2,10 @@ Downlight backlog, ordered by the owner on 2026-11-20
 The order of all open tickets: the first line whose blockers are done is the next one to work on.
 One line per open ticket: ID | title | status | notes (blocked by, collides with).
 ID = folder/number under .scratch/<folder>/issues/<number>-*.md (v1 = downlight-v1, wd = window-design, ruler = overview-ruler, tables = table-sorting, arch = page-architecture).
-Status: ready = ready-for-agent, triage = needs-triage (grill first), info = needs-info (investigate).
-Move lines to change the order. A new ticket gets a line here; a closed ticket's line is removed.
+Status: ready = ready-for-agent, triage = needs-triage (grill first), info = needs-info (investigate), human = ready-for-human (the owner does it).
+Move lines to change the order. A new ticket gets a line here; a closed ticket's line is removed, and its file moves to .scratch/archive/ (see docs/agents/issue-tracker.md).
 Speed work is deferred to the end of the project (owner, 2026-11-27): the speed goals matter less than the features. Skip the measuring tickets (the deferred section at the bottom) and the measuring steps inside other tickets (timing switch, npm run measure, "bounded by ticket NN's measurement"); a ticket counts as done without them.
 
-arch/03 | The list of headings tells its readers one state | triage | not blocked, but don't build until a trigger in the ticket comes (a fourth reader of the list, outline/06, image-lightbox/05's hold across a Reload, or a bug where the ruler and the Outline disagree); the review found it would mostly move code; describesView() stays a live check
 tables/01 | Sort a table by a column, in natural order | ready | not blocked; page only; adds the sort.md fixture (no rendering change); the clean copy must drop the button
 tables/02 | Number columns sort by value | ready | blocked by tables/01
 tables/03 | A Sort belongs to the showing | ready | blocked by tables/01; prefactor: the history keeps ticks and sorts as one value
@@ -42,7 +41,9 @@ local-files/01 | Open non-Markdown local files with their default app, opt-in | 
 macos-port/01 | The macOS port | triage | not blocked; title bar (ADR 0005), per-OS module, signing; every Windows-only feature needs a macOS answer
 linux-port/01 | The Linux port | triage | not blocked; WebKitGTK must support what the page uses (CSS Highlights, content-visibility); per-OS module
 remote-images/01 | A setting to block remote images | triage | not blocked; before publishing; may sit in the flyout's "View" group (ruler/02)
-discoverability/01 | Review how discoverable the commands are | triage | not blocked, but best done late, after most commands exist; before publishing
+discoverability/01 | The Shortcut list | ready | not blocked; page only; F1, the settings flyout's link, the empty window's line; first in Esc's order (before the lightbox)
+discoverability/02 | The Back button | ready | not blocked; page only; the view tells when History changes, so buttons refresh after a heading link
+discoverability/03 | First-time readers check the commands | human | blocked by discoverability/01 and 02, image-lightbox/02 to 09, tables/01 to 04, remote-images/01, about/01; before publishing
 wd/16 | Mica never shows as active | info | not blocked; blocks wd/15
 wd/15 | The backdrops against Windows' own | info | blocked by wd/16
 right-to-left/01 | Right-to-left text (dir="auto" on blocks, as GitHub) | triage, small | not blocked; changes every rendered fixture, so avoid running it beside another rendering change (mermaid-and-math, other-formats); as it rewrites the fixtures anyway, a good time for the core to write a code block's code lines on its pre (see mermaid-and-math/01)
@@ -52,5 +53,5 @@ copy-as-markdown/05 | A document's own heading anchor markup is lost to both cop
 Deferred to the end of the project (speed work, see above):
 outline/06 | Outline: large documents, measured | ready | blocked by outline/01, 03 and 04; does not wait for v1/39
 tables/05 | Sort: large tables, measured | ready | blocked by tables/01, 02 and 04; adds a 1 MB one-table test document; does not wait for v1/39
-v1/39 | The page answers while a large document goes in | triage | blocked by v1/38; after v1
+v1/39 | The page answers while a large document goes in | triage | not blocked (v1/38 closed 2026-12-04); after v1
 v1/40 | Find's count of a large search stays under 100 ms | triage | not blocked; found by ruler/01's measurement (one-letter search on 1 MB mixed, 80 to 125 ms without the ruler); slices or near-view highlighting; ruler/03's Find marks read the same matches

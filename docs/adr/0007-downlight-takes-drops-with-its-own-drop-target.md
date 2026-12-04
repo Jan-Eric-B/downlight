@@ -1,6 +1,6 @@
 # Downlight takes drops with its own drop target
 
-On Windows, Tauri's native drag and drop is off, and the app's Windows module registers a drop target of its own on the webview's windows, as wry does, which takes a drag's file paths and, when it has none, its plain text. We chose this so text dragged from another program can be shown (**Paste**), while a dropped file still arrives with its path and the page still never carries the dropped text: wry's drop target, which Tauri's native drop puts in place of WebView2's own, reads file paths only and refuses every other drag, and its events carry nothing else ([Paste Markdown](../../.scratch/paste-markdown/spec.md)).
+On Windows, Tauri's native drag and drop is off, and the app's Windows module registers a drop target of its own on the webview's windows, as wry does, which takes a drag's file paths and, when it has none, its plain text. We chose this so text dragged from another program can be shown (**Paste**), while a dropped file still arrives with its path and the page still never carries the dropped text: wry's drop target, which Tauri's native drop puts in place of WebView2's own, reads file paths only and refuses every other drag, and its events carry nothing else ([Paste Markdown](../../.scratch/archive/paste-markdown/spec.md)).
 
 ## Considered options
 
