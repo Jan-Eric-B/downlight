@@ -5,3 +5,5 @@ package-lock.json
 core/tests/fixtures/
 # Written by the app's tests as contract samples; the app's test compares them byte for byte.
 app/tests/fixtures/
+# Agents' worktrees: whole copies of the repo, whose fixtures the patterns above miss.
+.claude/worktrees/

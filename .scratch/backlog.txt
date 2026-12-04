@@ -47,6 +47,7 @@ wd/15 | The backdrops against Windows' own | info | blocked by wd/16
 right-to-left/01 | Right-to-left text (dir="auto" on blocks, as GitHub) | triage, small | not blocked; changes every rendered fixture, so avoid running it beside another rendering change (mermaid-and-math, other-formats); as it rewrites the fixtures anyway, a good time for the core to write a code block's code lines on its pre (see mermaid-and-math/01)
 tables/06 | Filter a table's rows | triage | blocked by tables/01 to 05; may become a Find option instead (find-options/01)
 copy-as-markdown/05 | A document's own heading anchor markup is lost to both copies | ready | not blocked; rendering change (fixtures), avoid running it beside right-to-left/01 or another rendering change
+paste-markdown/05 | Drops onto the page reach Downlight's drop target | human | not blocked; built, only the owner's hand checks in the release build are left
 
 Deferred to the end of the project (speed work, see above):
 outline/06 | Outline: large documents, measured | ready | blocked by outline/01, 03 and 04; does not wait for v1/39
