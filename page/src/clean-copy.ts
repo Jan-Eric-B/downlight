@@ -1,4 +1,5 @@
 import { isEditable } from "./editable";
+import { PAGE_PARTS_SELECTOR } from "./page-parts";
 import { DOCUMENT_VIEW_SELECTOR, selectionInView } from "./view";
 
 /**
@@ -261,6 +262,7 @@ function checkboxMarkup(checkbox: HTMLInputElement): Markup {
 
 /** How `element` of the document is written, by the allowlist; null leaves it and its text out. */
 function markupOf(element: Element): Markup | null {
+  if (element.matches(PAGE_PARTS_SELECTOR)) return null;
   const tag = element.localName;
   switch (tag) {
     case "ol":
@@ -279,8 +281,7 @@ function markupOf(element: Element): Markup | null {
         ? checkboxMarkup(element)
         : null;
     case "div":
-      // The page's own wrapper of the copy button, and an alert, which is a quote to a paste.
-      if (element.classList.contains("zeroclipboard-container")) return null;
+      // An alert is a quote to a paste.
       return element.classList.contains("markdown-alert")
         ? plainTags("blockquote")
         : AS_ITS_CHILDREN;

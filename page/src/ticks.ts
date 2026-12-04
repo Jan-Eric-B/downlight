@@ -36,6 +36,26 @@ export function makeTickable(content: ParentNode): void {
   for (const item of taskItemsIn(content)) item.disabled = false;
 }
 
+/**
+ * Writes the ticks `view` shows into `copy`, a copy of its content, as the render writes a task
+ * item: ticked as its `checked` attribute, and not tickable (`disabled`), as GitHub shows it. A
+ * copy's checkboxes hold the render's ticks, not the reader's, once it is written as HTML. Throws
+ * when `copy` has another number of task items than `view`: as a clone it never does, and ticks
+ * written by place would land on the wrong items.
+ */
+export function writeTicks(copy: ParentNode, view: ParentNode): void {
+  const shown = taskItemsIn(view);
+  const copied = taskItemsIn(copy);
+  if (copied.length !== shown.length)
+    throw new Error(
+      `The copy has ${String(copied.length)} task items, its view ${String(shown.length)}.`,
+    );
+  copied.forEach((item, index) => {
+    item.toggleAttribute("checked", shown[index]?.checked === true);
+    item.disabled = true;
+  });
+}
+
 /** The ticks the reader made in the document `view` shows. */
 export function readTicks(view: ParentNode): Ticks {
   const items = taskItemsIn(view);

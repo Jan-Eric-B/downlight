@@ -11,6 +11,7 @@ mod copy;
 mod disk;
 mod documents;
 mod edit;
+mod export;
 mod full_screen;
 mod image;
 mod keep_on_top;
@@ -26,6 +27,7 @@ mod settings;
 mod timing;
 mod title_bar;
 mod watch;
+mod whole_file;
 mod window;
 mod zoom;
 
@@ -79,6 +81,7 @@ fn main() -> ExitCode {
             open::open_document,
             paste::paste_clipboard,
             copy::copy_markdown,
+            export::export_document,
             menu::show_document_menu,
             window::close_window,
             window::show_window,

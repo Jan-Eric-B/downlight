@@ -127,6 +127,16 @@ impl NamedFile {
             folder_opens,
         }
     }
+
+    /// [`NamedFile::sample`] under another `name` in the same folder, for a sample that names a
+    /// file of another kind, such as Export's `a.html`.
+    #[cfg(test)]
+    pub fn sample_named(name: &str) -> Self {
+        Self {
+            name: name.to_owned(),
+            ..Self::sample(false)
+        }
+    }
 }
 
 /// `a.md in C:\docs`, as the page shows it.

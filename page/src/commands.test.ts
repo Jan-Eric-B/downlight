@@ -497,20 +497,28 @@ describe("the right-click menu", () => {
     return menuEntryOf(entries, id)?.enabled;
   }
 
-  test("replaces the webview's menu with Back, Forward, Reload, Find, Outline, Edit, Open, Paste, Zoom in, Zoom out, Reset zoom, Full width, Keep on top, Full screen, Copy, Copy as Markdown and Settings", async () => {
+  test("replaces the webview's menu with Back, Forward, Reload, Find, Outline, Edit, Open, Paste, Print, Export to HTML, Zoom in, Zoom out, Reset zoom, Full width, Keep on top, Full screen, Copy, Copy as Markdown and Settings", async () => {
     // A window without a document.
     app.render_document = () => null;
     await startDocumentView(0);
     const event = rightClick();
     expect(event.defaultPrevented).toBe(true);
     // With nowhere to go back or forward to, Back and Forward are unavailable, and without a
-    // document, Edit (window design ticket 05) and Copy as Markdown (copy-as-markdown ticket 01).
+    // document, Edit (window design ticket 05), Print (print ticket 01), Export (export-html
+    // ticket 01) and Copy as Markdown (copy-as-markdown ticket 01).
     const command = (id: string, label: string, shortcut?: string) => ({
       kind: "command",
       id,
       label,
       shortcut,
-      enabled: !["back", "forward", "edit", "copyAsMarkdown"].includes(id),
+      enabled: ![
+        "back",
+        "forward",
+        "edit",
+        "print",
+        "exportToHtml",
+        "copyAsMarkdown",
+      ].includes(id),
     });
     expect(entries).toEqual([
       command("back", "Back", "Alt+Left"),
@@ -525,6 +533,11 @@ describe("the right-click menu", () => {
       command("open", "Open...", "Ctrl+O"),
       // Beside Open, as the other way to give the window a document (paste-markdown spec).
       command("paste", "Paste", "Ctrl+V"),
+      // After Paste, with nothing to print without a document (print ticket 01).
+      command("print", "Print...", "Ctrl+P"),
+      // After Print, the other way to hand the document on, with no shortcut (export-html
+      // ticket 01).
+      command("exportToHtml", "Export to HTML..."),
       { kind: "separator" },
       // As Windows names the keys, as in Notepad's menu.
       command("zoomIn", "Zoom in", "Ctrl+Plus"),

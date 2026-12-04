@@ -42,8 +42,8 @@ pub fn serve<R: Runtime>(
 /// The largest local image file the image scheme serves, in bytes: well past any real image, so
 /// only a pathological file is skipped (ticket 31). A failed allocation aborts the process and
 /// closes every window (ADR 0001), and a downloaded archive can carry a zero-filled `x.png` of
-/// many GB that compresses to almost nothing.
-const LARGEST_IMAGE: u64 = 256 * 1024 * 1024;
+/// many GB that compresses to almost nothing. Export embeds no larger one either.
+pub(crate) const LARGEST_IMAGE: u64 = 256 * 1024 * 1024;
 
 /// The image a path names, or Not Found for anything that isn't a readable local image: a
 /// missing image shows as missing in the page, as it does in a browser.
@@ -54,28 +54,41 @@ fn response_to(url_path: &str) -> Response<Cow<'static, [u8]>> {
 /// [`response_to`] with the largest image passed in, so a test needs no large file. A larger one
 /// is Not Found too, and shows as missing.
 fn response_within(url_path: &str, largest: u64) -> Response<Cow<'static, [u8]>> {
-    let image = downlight_core::local_image(url_path, &Disk);
-    // The read follows links, after the check looked at them (ticket 20). A link swapped in
-    // between gets past the check, but swapping it needs someone on this computer who can already
-    // write next to the document, so the gap is accepted.
-    let Some((image, bytes)) = image.and_then(|image| {
-        read_no_larger_than(image.path(), largest)
-            .ok()
-            .map(|bytes| (image, bytes))
-    }) else {
+    let Some(image) = read_local_image(url_path, largest) else {
         let mut response = Response::new(Cow::Borrowed(&[][..]));
         *response.status_mut() = StatusCode::NOT_FOUND;
         return response;
     };
-    let mut response = Response::new(Cow::Owned(bytes));
+    let mut response = Response::new(Cow::Owned(image.bytes));
     let headers = response.headers_mut();
-    headers.insert(CONTENT_TYPE, HeaderValue::from_static(image.media_type()));
+    headers.insert(CONTENT_TYPE, HeaderValue::from_static(image.media_type));
     headers.insert(
         CONTENT_SECURITY_POLICY,
         HeaderValue::from_static(IMAGE_POLICY),
     );
     headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     response
+}
+
+/// A local image's file as read: its media type and its bytes.
+pub(crate) struct ImageFile {
+    pub(crate) media_type: &'static str,
+    pub(crate) bytes: Vec<u8>,
+}
+
+/// The local image a path of the image scheme's URLs names, read whole, or None for anything that
+/// isn't a readable local image no larger than `largest` bytes: for the scheme, and for Export,
+/// which embeds what the scheme would serve (export-html ticket 01).
+pub(crate) fn read_local_image(url_path: &str, largest: u64) -> Option<ImageFile> {
+    let image = downlight_core::local_image(url_path, &Disk)?;
+    // The read follows links, after the check looked at them (ticket 20). A link swapped in
+    // between gets past the check, but swapping it needs someone on this computer who can already
+    // write next to the document, so the gap is accepted.
+    let bytes = read_no_larger_than(image.path(), largest).ok()?;
+    Some(ImageFile {
+        media_type: image.media_type(),
+        bytes,
+    })
 }
 
 /// Reads the file at `path` whole if it is no larger than `largest` bytes, and otherwise fails

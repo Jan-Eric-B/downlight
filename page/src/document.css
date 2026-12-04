@@ -520,7 +520,7 @@ article.markdown-body {
 
 /* Find's matches, painted with the CSS Custom Highlight API so the document's DOM never changes,
    in the accent's Find roles (accent.css). The current match is Base in light and dark alike, so
-   its text is dark in both to stay readable. */
+   its text is dark in both to stay readable. print.css leaves them off paper. */
 ::highlight(find-match) {
   background-color: var(--accent-find-match);
 }

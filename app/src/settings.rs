@@ -17,6 +17,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 #[cfg(doc)]
 use crate::documents::Documents;
 use crate::documents::WindowSize;
+use crate::whole_file;
 use crate::zoom::Zoom;
 
 pub use look::{AccentColor, AccentScale, Backdrop, Rgb, Theme, WindowLook};
@@ -322,19 +323,15 @@ fn read(file: &Path) -> (Settings, Option<SettingsError>) {
     }
 }
 
-/// Writes `settings` to `file` whole, creating its folder. The file is written beside it first and
-/// renamed over it, so a failure halfway leaves the old file as it was.
+/// Writes `settings` to `file` whole or not at all (`whole_file`), creating its folder, so a
+/// failure halfway leaves the old file as it was.
 fn write(file: &Path, settings: &Settings) -> io::Result<()> {
     if let Some(folder) = file.parent() {
         std::fs::create_dir_all(folder)?;
     }
     let mut json = serde_json::to_string_pretty(settings)?;
     json.push('\n');
-    let written = file.with_extension("json.tmp");
-    std::fs::write(&written, json)?;
-    std::fs::rename(&written, file).inspect_err(|_| {
-        let _ = std::fs::remove_file(&written);
-    })
+    whole_file::write(file, json.as_bytes())
 }
 
 /// Why the settings file can't be used or saved.

@@ -160,6 +160,19 @@ export type Piece =
   | { piece: "lines"; first: number; last: number }
   | { piece: "span"; line: number; first: number; last: number };
 
+/**
+ * The file Export writes, as the page built it (`ExportedFile` in `app/src/export.rs`): its HTML,
+ * in which each image's `src` or `srcset` is taken off and the attribute `marker` set in its
+ * place, holding the image's index in `images`; and each of those attributes, as the view's
+ * element has it. The app finds the markers with a plain search, parsing no HTML, and puts the
+ * attributes back with the local images embedded.
+ */
+export type ExportedFile = {
+  html: string;
+  marker: string;
+  images: { attribute: "src" | "srcset"; value: string }[];
+};
+
 /** The marks on the way to first paint, each in ms since the Unix epoch (`app/src/timing.rs`). */
 export type FirstPaintMarks = {
   navigationStart: number;
@@ -470,6 +483,17 @@ export type Commands = {
    * window has left copies nothing. Rejects with why, such as a clipboard another program holds.
    */
   copy_markdown: { args: { showing: number; pieces: Piece[] }; answer: null };
+  /**
+   * Export (export-html ticket 01): `file`, the standalone file the page built of the render its
+   * view shows as this showing, saved where the reader chooses in the app's save dialog, with
+   * each local image embedded. Answers the notice that says it is written, or null when the
+   * reader chose no file or the window has left the showing. Rejects with why, such as the
+   * document's own file chosen or a folder that can't be written to.
+   */
+  export_document: {
+    args: { showing: number; file: ExportedFile };
+    answer: Notice | null;
+  };
   /**
    * Back or Forward to another document in the window's history, which the window is then given
    * as it is any other (`ask-for-document`). Nowhere to go does nothing.

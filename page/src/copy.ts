@@ -1,5 +1,23 @@
 import { showNotice } from "./notice";
 
+/**
+ * GitHub's class name for what holds a code block's copy button, which github-markdown-css spaces
+ * for the button.
+ */
+const COPY_BUTTON_HOLDER_CLASS = "zeroclipboard-container";
+
+/**
+ * Selects what holds a code block's copy button. One of the page's parts of a render
+ * (`page-parts.ts`).
+ */
+export const COPY_BUTTON_HOLDER_SELECTOR = `.${COPY_BUTTON_HOLDER_CLASS}`;
+
+/**
+ * Marks the wrapper `addCopyButtons` puts around a code block, so `removeCopyButtons` takes away
+ * only its own: sanitizing lets no document's element carry it.
+ */
+const COPY_BUTTON_WRAPPER_ATTRIBUTE = "data-copy-button-wrapper";
+
 /** How long the button shows that it copied. */
 const COPIED_MS = 2000;
 
@@ -16,12 +34,30 @@ export function addCopyButtons(view: ParentNode): void {
     const code = pre.querySelector("code");
     if (!code) continue;
     const container = document.createElement("div");
-    container.className = "zeroclipboard-container";
+    container.className = COPY_BUTTON_HOLDER_CLASS;
     container.append(copyButton(code));
     const block = document.createElement("div");
     block.className = "highlight";
+    block.toggleAttribute(COPY_BUTTON_WRAPPER_ATTRIBUTE, true);
     pre.replaceWith(block);
     block.append(pre, container);
+  }
+}
+
+/**
+ * Takes the copy buttons `addCopyButtons` gave the code blocks in `root` away again, with the
+ * blocks' wrappers, so each `pre` is where the render had it.
+ */
+export function removeCopyButtons(root: ParentNode): void {
+  for (const container of root.querySelectorAll(COPY_BUTTON_HOLDER_SELECTOR)) {
+    const block = container.parentElement;
+    const pre = container.previousElementSibling;
+    container.remove();
+    if (
+      block?.hasAttribute(COPY_BUTTON_WRAPPER_ATTRIBUTE) &&
+      pre?.localName === "pre"
+    )
+      block.replaceWith(pre);
   }
 }
 

@@ -1,0 +1,35 @@
+{
+  "choseNothing": null,
+  "exported": {
+    "after": "",
+    "before": "Exported ",
+    "file": {
+      "folder": "C:\\docs",
+      "folderOpens": false,
+      "name": "a.html"
+    }
+  },
+  "file": {
+    "html": "<p><img alt=\"Logo\" data-image-0b1e3f6c-0000-4000-8000-100000000000=\"0\"></p><picture><source media=\"(prefers-color-scheme: dark)\" data-image-0b1e3f6c-0000-4000-8000-100000000000=\"1\"><img alt=\"Dark logo\"></picture>",
+    "images": [
+      {
+        "attribute": "src",
+        "value": "http://image.localhost/C:/docs/logo.png?modified=1700000000000000100"
+      },
+      {
+        "attribute": "srcset",
+        "value": "http://image.localhost/C:/docs/dark.png 1x, https://example.com/dark@2x.png 2x"
+      }
+    ],
+    "marker": "data-image-0b1e3f6c-0000-4000-8000-100000000000"
+  },
+  "overTheDocument": {
+    "after": ", the document itself. Choose another file.",
+    "before": "Can't export over ",
+    "file": {
+      "folder": "C:\\docs",
+      "folderOpens": false,
+      "name": "a.md"
+    }
+  }
+}

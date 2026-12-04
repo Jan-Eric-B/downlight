@@ -6,6 +6,7 @@ import { vi } from "vitest";
 import copyMarkdownSamplesJson from "../../app/tests/fixtures/copy_markdown.json?raw";
 import dragTagSamples from "../../app/tests/fixtures/drag_tag.json?raw";
 import editorChoicesSamples from "../../app/tests/fixtures/editor_choices.json?raw";
+import exportDocumentSamples from "../../app/tests/fixtures/export_document.json?raw";
 import followLinkSamples from "../../app/tests/fixtures/follow_link.json?raw";
 import fullScreenSamples from "../../app/tests/fixtures/full_screen.json?raw";
 import keepOnTopSamples from "../../app/tests/fixtures/keep_on_top.json?raw";
@@ -29,6 +30,7 @@ import type {
   DocumentFile,
   DocumentToShow,
   EditorChoices,
+  ExportedFile,
   FirstPaintMarks,
   Followed,
   LongTask,
@@ -262,6 +264,24 @@ export function followLinkFailureSample(
   name: "notFound" | "notFoundInGoneFolder",
 ): Notice {
   return sampleIn(followLinkSamples, name) as Notice;
+}
+
+/**
+ * A sample of the app's answers to `export_document`, the file written or no file chosen, or of
+ * its failure for the document's own file chosen.
+ */
+export function exportDocumentSample(
+  name: "exported" | "choseNothing" | "overTheDocument",
+): Notice | null {
+  return sampleIn(exportDocumentSamples, name) as Notice | null;
+}
+
+/**
+ * The sample of the file the app's `export_document` takes: a local image's `src` and a
+ * `<source>`'s `srcset`, each marked in the HTML.
+ */
+export function exportedFileSample(): ExportedFile {
+  return sampleIn(exportDocumentSamples, "file") as ExportedFile;
 }
 
 /** The sample of `reveal_document`'s failure for a missing file. */

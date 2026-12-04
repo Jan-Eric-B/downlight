@@ -45,7 +45,13 @@ export default defineConfig({
     // The page's tests run without a webview (spec: Testing Decisions).
     environment: "happy-dom",
     // Vitest empties every stylesheet unless told otherwise, and the accent color's test reads
-    // every stylesheet of the page as text (accent.test.ts). Only those imports are kept.
-    css: { include: [/\/page\/src\/[^/]+\.css\?raw$/] },
+    // every stylesheet of the page as text (accent.test.ts), and Print's test reads GitHub's to
+    // check paper's light colors against it (print.test.ts). Only those imports are kept.
+    css: {
+      include: [
+        /\/page\/src\/[^/]+\.css\?raw$/,
+        /\/github-markdown-css\/github-markdown\.css\?raw$/,
+      ],
+    },
   },
 });
