@@ -104,6 +104,10 @@ _Avoid_: Minimap, document map
 The list of the shown document's headings down to the fourth level, nested by level, which the reader opens from the title bar, filters by typing and chooses one from to go there, as a heading link goes, so Back returns. It starts on the heading at the reading position.
 _Avoid_: Table of contents, TOC, Sidebar, Navigator
 
+**Shortcut list**:
+The list of Downlight's keyboard and mouse shortcuts, grouped as the reader meets them, which the reader opens with F1 or from the settings flyout and which shows over the document until closed. It lists every command that has a shortcut, by every shortcut it has, so a new command joins it with its shortcut.
+_Avoid_: Help, Cheat sheet, Keymap, Keyboard reference
+
 **First paint**:
 The moment the first screen of rendered document text is visible after a file is opened from the file manager. An empty or half-built window doesn't count.
 _Avoid_: Startup time, load time
