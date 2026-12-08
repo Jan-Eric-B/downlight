@@ -1,0 +1,92 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 builds the installer from that commit and attaches it to a draft
+# release, which is published by hand after a look at its notes and its installer.
+on:
+  push:
+    tags: ["v[0-9]*"]
+
+permissions:
+  contents: read
+
+jobs:
+  # The installer's name carries Cargo.toml's version, so a tag that doesn't match it stops the
+  # release before the checks and the build spend their time.
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the tag against the version in Cargo.toml
+        run: |
+          version="$(cargo metadata --no-deps --format-version 1 \
+            | jq -r '.packages[] | select(.name == "downlight") | .version')"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME doesn't match Cargo.toml's version $version (v$version)."
+            exit 1
+          fi
+
+  check:
+    needs: version
+    uses: ./.github/workflows/check.yml
+
+  # The build runs every dependency's install and build scripts, so it gets a read-only token and
+  # hands the installer on as an artifact; only the publish job, which runs none of them, can write.
+  # No Rust cache: a tag's run can't restore one saved under this job's key, and a release is
+  # built clean anyway.
+  build:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      # Pinned to a commit on master, as the action's README asks, with the toolchain as an input.
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - run: npm ci
+      - run: npm run tauri build
+      - name: Check that the installer is there
+        shell: bash
+        run: |
+          installer="target/release/bundle/nsis/Downlight_${GITHUB_REF_NAME#v}_x64-setup.exe"
+          if [ ! -f "$installer" ]; then
+            echo "::error::The build wrote no $installer."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          path: target/release/bundle/nsis/Downlight_*_x64-setup.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer
+          path: dist
+      - name: Create the draft release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          installer="Downlight_${version}_x64-setup.exe"
+          # Written here, beside the installer, so it names the file bare and
+          # `sha256sum -c SHA256SUMS.txt` verifies a download.
+          sha256sum "$installer" > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" "$installer" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes \
+            --title "Downlight $version"
