@@ -14,18 +14,6 @@ fn window_showing_the_manifest(documents: &Documents) -> (String, Showing) {
     (label, showing)
 }
 
-/// `window`, whose page's view shows `page_shows`, is given `document`, and its page asks for it,
-/// which is then on its way: the render it was handed.
-fn start_loading(
-    documents: &Documents,
-    window: &str,
-    page_shows: Option<Showing>,
-    document: &Path,
-) -> Handover {
-    give(documents, DocumentAt::new(document), Target::Window(window));
-    handover(documents, window, page_shows)
-}
-
 #[test]
 fn stop_puts_the_window_back_at_the_document_in_view_with_its_history() {
     let (documents, recorder) = documents();

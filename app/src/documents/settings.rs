@@ -8,11 +8,14 @@
 
 use std::sync::{MutexGuard, PoisonError};
 
+use downlight_core::RemoteImages;
+
 use super::Documents;
 #[cfg(doc)]
 use super::Windows;
 use crate::message::Message;
 use crate::settings::{AccentScale, PageSettings, Settings, SettingsError, WindowLook};
+use crate::watch::Change;
 
 impl Documents {
     /// Changes the settings with `change` and saves them, and sends every window's page the
@@ -33,6 +36,10 @@ impl Documents {
                 let shown = updated.settings.page(scale);
                 if updated.before.page(scale) != shown {
                     self.send_settings_to_every_page(shown);
+                }
+                let remote_images = updated.settings.remote_image_loading();
+                if updated.before.remote_image_loading() != remote_images {
+                    self.render_every_document_again(remote_images);
                 }
             })
             .saved
@@ -98,6 +105,41 @@ impl Documents {
             // window that made the change can't mend. What is sent to every window is a whole
             // snapshot, so that page catches up with the next one.
             let _ = self.send(&window, Message::Settings(settings));
+        }
+    }
+
+    /// Remote images were switched (remote images ticket 01): every render starts with
+    /// `remote_images` from now on, and every window's documents render again as when their files
+    /// change, so the one a window shows reloads at its reading position, one on its way arrives
+    /// with the new choice, and one held behind a document on its way reloads if Stop puts it
+    /// back. All under the lock that sets the choice, so no render starts with the old one after
+    /// it. A held document's earlier change is kept: one whose file is gone still says so at
+    /// Stop rather than reloading a missing file.
+    fn render_every_document_again(&self, remote_images: RemoteImages) {
+        let mut asked_again = {
+            let mut table = self.lock();
+            table.remote_images = remote_images;
+            let mut asked_again = Vec::new();
+            for (window, record) in &mut table.windows {
+                if let Some(held) = record
+                    .before_arrival
+                    .as_mut()
+                    .and_then(|before| before.shown.as_mut())
+                {
+                    held.missed.get_or_insert(Change::Changed);
+                }
+                if let Some(shown) = record.now.shown.as_mut() {
+                    shown.start_reload(remote_images);
+                    asked_again.push(window.clone());
+                }
+            }
+            asked_again
+        };
+        asked_again.sort();
+        for window in asked_again {
+            // As in `send_settings_to_every_page`: a page that can't be told is one the window
+            // that made the change can't mend.
+            let _ = self.send(&window, Message::AskForDocument);
         }
     }
 

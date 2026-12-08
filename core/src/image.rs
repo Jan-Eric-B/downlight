@@ -94,37 +94,60 @@ pub fn srcset_candidates(srcset: &str) -> impl Iterator<Item = (&str, &str)> {
     })
 }
 
-/// Where a document's images load from.
-pub(crate) struct ImageSources<F> {
+/// Whether a document's remote images, those at an `http` or `https` address, load (remote
+/// images ticket 01). Blocked, a remote image is rendered without its address, as one on a
+/// network share is, so the page never asks a server for it and only its alt text shows: a
+/// document can't tell anyone it was read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RemoteImages {
+    /// Remote images load from their servers as the document names them.
+    Load,
+    /// Remote images show only their alt text, and no server is named.
+    Block,
+}
+
+/// Where a document's images load from, which [`render`](crate::render) writes into their
+/// addresses.
+pub struct ImageSources<F> {
     /// The document's folder as a `file:` URL, against which relative images resolve.
     folder: Option<Url>,
     /// Where the page loads local images from, such as `http://image.localhost`.
     origin: String,
     /// `origin` as a URL, when it is one, for refusing a document's image that names it.
     origin_url: Option<Url>,
+    remote: RemoteImages,
     /// The caller's lookups.
     files: F,
 }
 
 impl<F: FileSystem> ImageSources<F> {
-    pub(crate) fn new(document: &Path, origin: &str, files: F) -> Self {
+    /// The images of the document at `document`, against whose folder relative images resolve.
+    /// Local images load from `origin`, the app's image scheme, such as `http://image.localhost`,
+    /// and their URLs name when their files were last saved, as `files` tells it, so that a
+    /// render after a file changed loads it anew while an unchanged one keeps its URL and the
+    /// page shows it from memory (ticket 32). `remote` says whether images at an `http` or
+    /// `https` address load (remote images ticket 01).
+    pub fn new(document: &Path, origin: &str, remote: RemoteImages, files: F) -> Self {
         Self {
             folder: file_url::folder_of(document),
             origin: origin.to_owned(),
             origin_url: Url::parse(origin).ok(),
+            remote,
             files,
         }
     }
 
-    /// The URL the page loads the image at `src` from, or None when it must not load: remote
-    /// `http(s)` and `data:` images load as they are, local ones through the image scheme, and
-    /// anything else, such as an image on a network share, not at all. A web image at the image
-    /// scheme's own origin doesn't load either: a document never has a reason to name it, and
-    /// would only aim the scheme at paths of its own choosing.
+    /// The URL the page loads the image at `src` from, or None when it must not load: `data:`
+    /// images load as they are, remote `http(s)` ones too unless they are blocked, local ones
+    /// through the image scheme, and anything else, such as an image on a network share, not at
+    /// all. A web image at the image scheme's own origin doesn't load either: a document never
+    /// has a reason to name it, and would only aim the scheme at paths of its own choosing.
     pub(crate) fn source(&self, src: &str) -> Option<String> {
         match file_url::classify(src) {
-            Target::Url(url) if matches!(url.scheme(), "http" | "https" | "data") => {
-                (!self.is_image_origin(&url)).then(|| src.to_owned())
+            Target::Url(url) if url.scheme() == "data" => Some(src.to_owned()),
+            Target::Url(url) if matches!(url.scheme(), "http" | "https") => {
+                (self.remote == RemoteImages::Load && !self.is_image_origin(&url))
+                    .then(|| src.to_owned())
             }
             Target::File => self.local_source(src),
             Target::Url(_) | Target::Unusable => None,
@@ -230,10 +253,10 @@ mod tests {
     use std::path::Path;
     use std::time::{Duration, SystemTime};
 
-    use super::{image_scheme_path, local_image};
-    use crate::Leave;
+    use super::{ImageSources, image_scheme_path, local_image};
+    use crate::RemoteImages;
     use crate::files::fake::FakeFiles;
-    use crate::render;
+    use crate::render::test_support;
 
     const ORIGIN: &str = "http://image.localhost";
 
@@ -245,16 +268,20 @@ mod tests {
 
     /// The HTML of `markdown` in a document at `C:\docs\guide\README.md`, looking at `files`.
     fn html_with(markdown: &str, files: FakeFiles) -> String {
-        render(
-            markdown.as_bytes(),
-            Path::new(r"C:\docs\guide\README.md"),
-            ORIGIN,
-            files,
-            &Leave::new(),
+        rendered(markdown, files, RemoteImages::Load)
+    }
+
+    /// The HTML of `markdown` as [`html_of`] gives it, but with remote images blocked.
+    fn blocked_html_of(markdown: &str) -> String {
+        rendered(markdown, FakeFiles::default(), RemoteImages::Block)
+    }
+
+    fn rendered(markdown: &str, files: FakeFiles, remote_images: RemoteImages) -> String {
+        let document = Path::new(r"C:\docs\guide\README.md");
+        test_support::html_with(
+            markdown,
+            ImageSources::new(document, ORIGIN, remote_images, files),
         )
-        .unwrap()
-        .as_str()
-        .to_owned()
     }
 
     /// 2023-11-14 22:13:20 UTC and 100 ns, written in the URL in nanoseconds since 1970.
@@ -579,6 +606,65 @@ mod tests {
         );
         assert!(html.contains("<source>"), "{html}");
         assert!(!html.contains("server"), "{html}");
+    }
+
+    #[test]
+    fn blocked_remote_image_shows_its_alt_text_and_names_no_server() {
+        for markdown in [
+            "![The sun](https://example.com/sun.png)",
+            "![The sun](http://example.com/sun.png)",
+            r#"<img alt="The sun" src="https://example.com/sun.png">"#,
+            "[![The sun](https://example.com/sun.png)](https://example.com/badge)",
+            "![The sun](HTTPS://example.com/sun.png)",
+            "![The sun]( https://example.com/sun.png)",
+            r#"<img alt="The sun" src=" https://example.com/sun.png">"#,
+            r#"<img alt="The sun" src="&#104;ttps://example.com/sun.png">"#,
+            "![The sun][s]\n\n[s]: https://example.com/sun.png",
+            "![The sun](http:example.com/sun.png)",
+            r#"<picture><source srcset="https://example.com/sun.png"><img alt="The sun" src="https://example.com/sun.png"></picture>"#,
+        ] {
+            let html = blocked_html_of(markdown);
+            assert!(
+                html.contains(r#"<img alt="The sun">"#),
+                "{markdown}: {html}"
+            );
+            assert!(!html.contains("example.com/sun"), "{markdown}: {html}");
+        }
+    }
+
+    #[test]
+    fn blocked_remote_images_leave_local_and_data_images_loading() {
+        let html =
+            blocked_html_of("![Logo](img/logo.png) ![Dot](data:image/png;base64,iVBORw0KGgo=)\n");
+        assert!(
+            html.contains(r#"src="http://image.localhost/C:/docs/guide/img/logo.png""#),
+            "{html}"
+        );
+        assert!(
+            html.contains(r#"src="data:image/png;base64,iVBORw0KGgo=""#),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn blocked_remote_picture_sources_keep_only_their_local_candidates() {
+        let html = blocked_html_of(
+            r#"<picture>
+<source srcset="img/dark.png 1x, https://example.com/dark@2x.png 2x">
+<source srcset="https://example.com/a.webp">
+<img alt="Logo" src="https://example.com/light.png">
+</picture>
+"#,
+        );
+        assert!(
+            html.contains(
+                r#"<source srcset="http://image.localhost/C:/docs/guide/img/dark.png 1x">"#
+            ),
+            "{html}"
+        );
+        assert!(html.contains("<source>"), "{html}");
+        assert!(html.contains(r#"<img alt="Logo">"#), "{html}");
+        assert!(!html.contains("example.com"), "{html}");
     }
 
     #[test]

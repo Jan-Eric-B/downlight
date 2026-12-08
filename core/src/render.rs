@@ -1,5 +1,4 @@
 use std::fmt;
-use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -112,11 +111,8 @@ impl fmt::Write for UnlessLeft<'_> {
 /// is UTF-8, and anything else is Windows-1252.
 ///
 /// The HTML is sanitized: it keeps the raw HTML GitHub allows and nothing that could act on its
-/// own. `path` is the document's file, against whose folder relative images resolve, and
-/// `image_origin` is where the page loads local images from: the app's image scheme, such as
-/// `http://image.localhost`. A local image's URL names when its file was last saved, as `files`
-/// tells it, so that a render after the file changed loads it anew while an unchanged one keeps
-/// its URL and the page shows it from memory (ticket 32). Markdown is the only format in v1.
+/// own, and its images load as `images` says ([`ImageSources::new`]). Markdown is the only format
+/// in v1.
 ///
 /// Code blocks with a language are highlighted within the highlight limit: a block too large or
 /// with a line too long, and every block after the document's code used up the limit, shows as
@@ -129,24 +125,20 @@ impl fmt::Write for UnlessLeft<'_> {
 /// [`RenderError::Left`] and no HTML (ticket 38).
 pub fn render(
     bytes: &[u8],
-    path: &Path,
-    image_origin: &str,
-    files: impl FileSystem + Send + Sync + 'static,
+    images: ImageSources<impl FileSystem + Send + Sync + 'static>,
     leave: &Leave,
 ) -> Result<RenderedDocument, RenderError> {
     if !is_text(bytes) {
         return Err(RenderError::NotText);
     }
-    render_within(bytes, path, image_origin, files, leave, HIGHLIGHT_LIMIT)
+    render_within(bytes, images, leave, HIGHLIGHT_LIMIT)
 }
 
 /// [`render`] of a text file within a highlight limit of the caller's, so a test can render at
 /// the limits without highlighting as much code as the app's limit allows.
 pub(crate) fn render_within(
     bytes: &[u8],
-    path: &Path,
-    image_origin: &str,
-    files: impl FileSystem + Send + Sync + 'static,
+    images: ImageSources<impl FileSystem + Send + Sync + 'static>,
     leave: &Leave,
     highlight_limit: HighlightLimit,
 ) -> Result<RenderedDocument, RenderError> {
@@ -180,7 +172,6 @@ pub(crate) fn render_within(
     format_html_with_plugins(root, &options, &mut html, &plugins).map_err(|_| RenderError::Left)?;
     // Sanitizing runs to its end once started, so it is skipped rather than its result dropped.
     unless_left()?;
-    let images = ImageSources::new(path, image_origin, files);
     let html = sanitize(&html.html, images);
     unless_left()?;
     // From the sanitized HTML, so only the text the reader sees counts.
@@ -293,25 +284,61 @@ fn yaml_of(front_matter: &str) -> String {
     lines.iter().map(|line| format!("{line}\n")).collect()
 }
 
+/// What the core's own tests render with, so each module's tests render a document the same way.
+#[cfg(test)]
+pub(crate) mod test_support {
+    use std::path::Path;
+
+    use super::{Leave, RenderedDocument, render};
+    use crate::files::fake::FakeFiles;
+    use crate::image::{ImageSources, RemoteImages};
+
+    /// Where the app's image scheme serves local images from.
+    pub(crate) const IMAGE_ORIGIN: &str = "http://image.localhost";
+
+    /// The images of a document at `README.md`: remote ones load, and local ones' files have no
+    /// modified time to tell.
+    pub(crate) fn readme_images() -> ImageSources<FakeFiles> {
+        ImageSources::new(
+            Path::new("README.md"),
+            IMAGE_ORIGIN,
+            RemoteImages::Load,
+            FakeFiles::default(),
+        )
+    }
+
+    /// `bytes` rendered as the file of a document at `README.md`.
+    pub(crate) fn rendered(bytes: &[u8]) -> RenderedDocument {
+        render(bytes, readme_images(), &Leave::new()).unwrap()
+    }
+
+    /// The HTML of `markdown` in a document at `README.md`.
+    pub(crate) fn html_of(markdown: &str) -> String {
+        html_with(markdown, readme_images())
+    }
+
+    /// The HTML of `markdown` with its images loading as `images` says.
+    pub(crate) fn html_with(markdown: &str, images: ImageSources<FakeFiles>) -> String {
+        render(markdown.as_bytes(), images, &Leave::new())
+            .unwrap()
+            .as_str()
+            .to_owned()
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
     use std::time::{Duration, Instant};
 
+    use super::test_support::{IMAGE_ORIGIN, html_of, readme_images, rendered};
     use super::*;
     use crate::files::fake::FakeFiles;
-
-    const IMAGE_ORIGIN: &str = "http://image.localhost";
+    use crate::image::RemoteImages;
 
     #[test]
     fn renders_markdown_as_html() {
-        let rendered = render(
-            b"# Title\n\nSome *text*.\n",
-            Path::new("README.md"),
-            IMAGE_ORIGIN,
-            FakeFiles::default(),
-            &Leave::new(),
-        );
-        let html = rendered.unwrap();
+        let html = rendered(b"# Title\n\nSome *text*.\n");
         let html = html.as_str();
 
         assert!(html.contains(">Title<a "), "{html}");
@@ -323,9 +350,7 @@ mod tests {
         // An `.ico` file's start: its reserved zero word, its type and its image count.
         let rendered = render(
             b"\x00\x00\x01\x00\x01\x00\x10\x10",
-            Path::new("icon.ico"),
-            IMAGE_ORIGIN,
-            FakeFiles::default(),
+            readme_images(),
             &Leave::new(),
         );
         assert_eq!(rendered, Err(RenderError::NotText));
@@ -334,14 +359,14 @@ mod tests {
     #[test]
     fn text_file_renders_as_markdown_whatever_its_extension() {
         for name in ["notes.txt", "README", "Cargo.toml"] {
-            let html = render(
-                b"# Title\n",
+            let images = ImageSources::new(
                 Path::new(name),
                 IMAGE_ORIGIN,
+                RemoteImages::Load,
                 FakeFiles::default(),
-                &Leave::new(),
-            )
-            .map(|rendered| rendered.as_str().to_owned());
+            );
+            let html = render(b"# Title\n", images, &Leave::new())
+                .map(|rendered| rendered.as_str().to_owned());
             assert!(
                 html.as_ref().is_ok_and(|html| html.contains(">Title<a ")),
                 "{name}: {html:?}"
@@ -351,14 +376,9 @@ mod tests {
 
     #[test]
     fn script_in_document_never_reaches_the_html() {
-        let rendered = render(
+        let html = rendered(
             b"Before\n\n<script>alert('x')</script>\n\nAfter <script>alert('y')</script>\n",
-            Path::new("README.md"),
-            IMAGE_ORIGIN,
-            FakeFiles::default(),
-            &Leave::new(),
         );
-        let html = rendered.unwrap();
         let html = html.as_str();
 
         assert!(!html.contains("<script"), "{html}");
@@ -366,16 +386,7 @@ mod tests {
     }
 
     fn html_of_bytes(bytes: &[u8]) -> String {
-        render(
-            bytes,
-            Path::new("README.md"),
-            IMAGE_ORIGIN,
-            FakeFiles::default(),
-            &Leave::new(),
-        )
-        .unwrap()
-        .as_str()
-        .to_owned()
+        rendered(bytes).as_str().to_owned()
     }
 
     #[test]
@@ -430,19 +441,6 @@ mod tests {
         // "Größe: 5 €" in Windows-1252, which is no valid UTF-8.
         let html = html_of_bytes(b"Gr\xf6\xdfe: 5 \x80\n");
         assert!(html.contains(">Größe: 5 €</p>"), "{html}");
-    }
-
-    fn html_of(markdown: &str) -> String {
-        render(
-            markdown.as_bytes(),
-            Path::new("README.md"),
-            IMAGE_ORIGIN,
-            FakeFiles::default(),
-            &Leave::new(),
-        )
-        .unwrap()
-        .as_str()
-        .to_owned()
     }
 
     /// The line each `<tag ...>` in the HTML starts at, by its `data-sourcepos`, in order. A tag
@@ -710,13 +708,7 @@ code
     fn render_left_before_it_starts_gives_no_html() {
         let leave = Leave::new();
         leave.leave();
-        let rendered = render(
-            b"# Title\n\nSome *text*.\n",
-            Path::new("README.md"),
-            IMAGE_ORIGIN,
-            FakeFiles::default(),
-            &leave,
-        );
+        let rendered = render(b"# Title\n\nSome *text*.\n", readme_images(), &leave);
         assert_eq!(rendered, Err(RenderError::Left));
     }
 
@@ -736,13 +728,7 @@ code
             leaver.leave();
             Instant::now()
         });
-        let rendered = render(
-            markdown.as_bytes(),
-            Path::new("README.md"),
-            IMAGE_ORIGIN,
-            FakeFiles::default(),
-            &leave,
-        );
+        let rendered = render(markdown.as_bytes(), readme_images(), &leave);
         let ended = Instant::now();
         let left = left.join().unwrap();
 

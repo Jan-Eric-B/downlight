@@ -200,6 +200,7 @@ impl Documents {
         }
         // Before the record is borrowed, since it is issued by the table.
         let claim = table.next_claim();
+        let remote_images = table.remote_images;
         // Looked up again, since finding the window that shows the document reads the table.
         let record = table
             .windows
@@ -211,6 +212,7 @@ impl Documents {
             to.showing,
             claim,
             Arrival::Stepped,
+            remote_images,
         );
         let left = record.stepped(step, arrived).map(Box::new);
         let claimed = Claimed::Changed {

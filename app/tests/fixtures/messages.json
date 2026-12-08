@@ -61,6 +61,7 @@
       "backdrop": "none",
       "fullWidth": true,
       "overviewRuler": false,
+      "remoteImages": true,
       "theme": "dark",
       "windowsAccent": {
         "base": "#0078d4",

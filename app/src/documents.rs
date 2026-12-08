@@ -31,6 +31,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use downlight_core::RemoteImages;
+
 use crate::message::{Message, Pages};
 use crate::notice::Notice;
 use crate::paste::PastedFolder;
@@ -88,7 +90,6 @@ struct Inner {
 }
 
 /// Every open window by label, whether it shows a document or none.
-#[derive(Default)]
 struct WindowTable {
     /// Labels are `document-0`, `document-1` and so on, never reused while the process runs.
     labels_issued: usize,
@@ -117,6 +118,12 @@ struct WindowTable {
     /// it, since a show that fails puts the record back whole, and the page's hearing doesn't go
     /// back with it.
     not_hearing: HashMap<String, bool>,
+    /// Whether renders load the documents' remote images, as the settings say (remote images
+    /// ticket 01). Kept here, rather than read from the settings, so a render started under the
+    /// table's lock never takes the settings' lock, and a change of it reaches every window's
+    /// documents under the same lock that sets it ([`Documents::change_settings`]), so no render
+    /// starts with the old choice after it.
+    remote_images: RemoteImages,
 }
 
 /// An open window: what it shows now, and, while its document is on its way, what its page's
@@ -313,11 +320,24 @@ enum Arrival {
 }
 
 impl ShownDocument {
-    fn given(document: DocumentAt<'_>, key: PathBuf, showing: Showing, claim: u64) -> Self {
+    fn given(
+        document: DocumentAt<'_>,
+        key: PathBuf,
+        showing: Showing,
+        claim: u64,
+        remote_images: RemoteImages,
+    ) -> Self {
         let arrival = Arrival::Given {
             heading: document.heading.map(str::to_owned),
         };
-        Self::arrived(document.path.to_owned(), key, showing, claim, arrival)
+        Self::arrived(
+            document.path.to_owned(),
+            key,
+            showing,
+            claim,
+            arrival,
+            remote_images,
+        )
     }
 
     /// The document at `path`, with `key`, shown as `showing` by `claim` after `arrival`. Its
@@ -328,8 +348,9 @@ impl ShownDocument {
         showing: Showing,
         claim: u64,
         arrival: Arrival,
+        remote_images: RemoteImages,
     ) -> Self {
-        let (render_ahead, read_stamp) = render::start(&path);
+        let (render_ahead, read_stamp) = render::start(&path, remote_images);
         Self {
             showing,
             claim,
@@ -347,8 +368,8 @@ impl ShownDocument {
         }
     }
 
-    fn start_reload(&mut self) {
-        self.render_ahead = Some(render::start(&self.path).0);
+    fn start_reload(&mut self, remote_images: RemoteImages) {
+        self.render_ahead = Some(render::start(&self.path, remote_images).0);
         self.reload_unplaced = true;
     }
 }
@@ -457,9 +478,10 @@ impl Documents {
         settings: Arc<SettingsStore>,
         pasted: PastedFolder,
     ) -> Self {
+        let table = WindowTable::new(settings.get().remote_image_loading());
         Self {
             inner: Arc::new(Inner {
-                table: Mutex::default(),
+                table: Mutex::new(table),
                 titles: Mutex::default(),
                 pages: Box::new(pages),
                 windows: Box::new(windows),
@@ -597,13 +619,19 @@ impl Documents {
         }
         // Made only once a window takes the document, so that an open document or a closed
         // window starts no render.
+        let remote_images = table.remote_images;
         match target {
             Target::NewWindow | Target::NewWindowFrom(_) => {
                 let (showing, claim) = (table.next_showing(), table.next_claim());
                 let mut record = WindowRecord::default();
                 // Stop leaves the window empty, as it was before it was given the document.
-                let _nothing_left =
-                    record.given(ShownDocument::given(document, key, showing, claim));
+                let _nothing_left = record.given(ShownDocument::given(
+                    document,
+                    key,
+                    showing,
+                    claim,
+                    remote_images,
+                ));
                 Claimed::NewWindow(table.record_new(record))
             }
             Target::Window(window) => {
@@ -612,7 +640,13 @@ impl Documents {
                     return Claimed::WindowGone;
                 };
                 let left = record
-                    .given(ShownDocument::given(document, key, showing, claim))
+                    .given(ShownDocument::given(
+                        document,
+                        key,
+                        showing,
+                        claim,
+                        remote_images,
+                    ))
                     .map(Box::new);
                 Claimed::Changed {
                     window: window.to_owned(),
@@ -717,6 +751,22 @@ pub fn same_file(one: &Path, other: &Path) -> bool {
 }
 
 impl WindowTable {
+    /// No window open yet, rendering with `remote_images` as the settings say. Without a default,
+    /// so the table never renders with a choice the reader didn't make.
+    fn new(remote_images: RemoteImages) -> Self {
+        Self {
+            labels_issued: 0,
+            showings_issued: 0,
+            claims_issued: 0,
+            requests_issued: 0,
+            windows: HashMap::new(),
+            active: None,
+            opened_last: None,
+            not_hearing: HashMap::new(),
+            remote_images,
+        }
+    }
+
     /// What `window` shows, while it shows the document with `key`.
     fn shown_mut(&mut self, window: &str, key: &Path) -> Option<&mut ShownDocument> {
         self.windows.get_mut(window)?.now.document_mut(key)

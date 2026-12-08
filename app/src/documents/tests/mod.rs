@@ -126,6 +126,18 @@ fn handover(documents: &Documents, window: &str, page_shows: Option<Showing>) ->
     handover
 }
 
+/// `window`, whose page's view shows `page_shows`, is given `document`, and its page asks for it,
+/// which is then on its way (ticket 38): the render it was handed.
+fn start_loading(
+    documents: &Documents,
+    window: &str,
+    page_shows: Option<Showing>,
+    document: &Path,
+) -> Handover {
+    give(documents, DocumentAt::new(document), Target::Window(window));
+    handover(documents, window, page_shows)
+}
+
 /// `window`'s page asks for its document while its view shows `page_shows`, gets the answer once
 /// its render is done, as `render_document` gets it, and places it, which it says: the showing it
 /// then shows.

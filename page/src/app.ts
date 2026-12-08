@@ -316,6 +316,8 @@ export type PageSettings = {
   /** The reader's backdrop: with None the page draws its solid background (`backdrop.ts`). */
   backdrop: Backdrop;
   accentColor: AccentColor;
+  /** Whether documents render with their remote images (remote images ticket 01), which the settings flyout shows. */
+  remoteImages: boolean;
   /**
    * Windows' accent scale now, which the page colors with while the reader's accent color is
    * Windows' (`accent.ts`); a new snapshot comes whenever Windows' changes. Null where the OS has
@@ -336,6 +338,7 @@ export const DEFAULT_SETTINGS: PageSettings = {
   theme: "system",
   backdrop: "mica",
   accentColor: "amber",
+  remoteImages: false,
   windowsAccent: null,
 };
 
@@ -365,6 +368,8 @@ function isPageSettings(value: unknown): value is PageSettings {
     isOneOf(BACKDROPS, value.backdrop) &&
     "accentColor" in value &&
     isOneOf(ACCENT_COLORS, value.accentColor) &&
+    "remoteImages" in value &&
+    typeof value.remoteImages === "boolean" &&
     "windowsAccent" in value &&
     (value.windowsAccent === null || isAccentScale(value.windowsAccent))
   );
@@ -417,6 +422,7 @@ export type SettingChange =
   | { setting: "backdrop"; backdrop: Backdrop }
   | { setting: "accentColor"; accentColor: AccentColor }
   | { setting: "overviewRuler"; overviewRuler: boolean }
+  | { setting: "remoteImages"; remoteImages: boolean }
   | { setting: "clearEditor" };
 
 /**

@@ -6,7 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use downlight_core::{Leave, RenderError, RenderedDocument};
+use downlight_core::{ImageSources, Leave, RemoteImages, RenderError, RenderedDocument};
 use tauri::async_runtime::JoinHandle;
 
 use crate::disk::Disk;
@@ -90,23 +90,26 @@ impl Drop for RenderTask {
 /// Gives the file's stamp from just before the read too, which a watch on the file starts from,
 /// so that a save after the read reloads the document, even one made before the watch started
 /// (ticket 30). A reload or a render the page asks for drops it: the watch runs already.
-pub fn start(path: &Path) -> (RenderTask, ReadStamp) {
+///
+/// `remote_images` is the reader's setting when the render starts (remote images ticket 01).
+pub fn start(path: &Path, remote_images: RemoteImages) -> (RenderTask, ReadStamp) {
     let path = path.to_owned();
     let (noter, read_stamp) = ReadStamp::pending();
     let leave = Leave::new();
     let leaving = leave.clone();
     let task = tauri::async_runtime::spawn_blocking(move || {
         noter.note(&path);
-        read_and_render(&path, &leaving)
+        read_and_render(&path, remote_images, &leaving)
     });
     (RenderTask { task, leave }, read_stamp)
 }
 
-fn read_and_render(path: &Path, leave: &Leave) -> ReadAndRender {
+fn read_and_render(path: &Path, remote_images: RemoteImages, leave: &Leave) -> ReadAndRender {
     let mut stages = Stages::start();
     let bytes = std::fs::read(path).map_err(|source| unread(path, source))?;
     stages.lap("read");
-    let rendered = downlight_core::render(&bytes, path, &image::origin(), Disk, leave);
+    let images = ImageSources::new(path, &image::origin(), remote_images, Disk);
+    let rendered = downlight_core::render(&bytes, images, leave);
     stages.lap("render");
     match rendered {
         Ok(document) => Ok(Rendered {
@@ -211,7 +214,7 @@ mod tests {
     #[test]
     fn folder_is_told_apart_from_a_document() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let Err(error) = read_and_render(folder, &Leave::new()) else {
+        let Err(error) = read_and_render(folder, RemoteImages::Block, &Leave::new()) else {
             panic!("a folder rendered as a document");
         };
         assert_eq!(
@@ -225,7 +228,7 @@ mod tests {
         let icon = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("icons")
             .join("icon.ico");
-        let Err(error) = read_and_render(&icon, &Leave::new()) else {
+        let Err(error) = read_and_render(&icon, RemoteImages::Block, &Leave::new()) else {
             panic!("a binary file rendered as a document");
         };
         assert_eq!(
@@ -240,7 +243,9 @@ mod tests {
     #[test]
     fn text_file_with_another_extension_renders_as_markdown() {
         let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
-        let Ok(Rendered { document, .. }) = read_and_render(&manifest, &Leave::new()) else {
+        let Ok(Rendered { document, .. }) =
+            read_and_render(&manifest, RemoteImages::Block, &Leave::new())
+        else {
             panic!("a text file was refused");
         };
         assert!(document.as_str().contains("[package]"), "{document:?}");
@@ -249,7 +254,7 @@ mod tests {
     #[test]
     fn debug_of_a_rendered_document_shows_its_sizes_and_not_its_text() {
         let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
-        let Ok(rendered) = read_and_render(&manifest, &Leave::new()) else {
+        let Ok(rendered) = read_and_render(&manifest, RemoteImages::Block, &Leave::new()) else {
             panic!("a text file was refused");
         };
         let shown = format!("{rendered:?}");
@@ -270,7 +275,11 @@ mod tests {
         if folder_gone {
             std::fs::remove_dir_all(&folder).unwrap();
         }
-        let read = read_and_render(&folder.join("missing.md"), &Leave::new());
+        let read = read_and_render(
+            &folder.join("missing.md"),
+            RemoteImages::Block,
+            &Leave::new(),
+        );
         let _ = std::fs::remove_dir_all(&folder);
         let Err(error) = read else {
             panic!("a missing file rendered as a document");

@@ -116,6 +116,10 @@ _Avoid_: Startup time, load time
 An image in a document whose file is on this computer. The page loads it through Downlight's own image scheme, never from the file system directly. An image on a network share is never a local image and doesn't load, nor is one whose path goes through a symbolic link to a network share.
 _Avoid_: Asset, file image
 
+**Remote image**:
+An image in a document whose address is on the web (`http` or `https`). Loading it tells its server that the document was read, so it loads only once the reader switches Remote images on in the settings; until then it shows its alt text. Switching them on or off shows every window's document again, at its reading position.
+_Avoid_: Web image, external image, online image
+
 **Lightbox**:
 An image of the document shown on its own over it, as large as the window allows, which the reader can zoom larger or smaller and step from to the document's other images. Its full size is one image pixel per screen pixel, whatever the zoom and Windows' scaling; an SVG has none. The document stays where it was behind it.
 _Avoid_: Image viewer, Overlay, Modal, Preview, Zoom
@@ -165,5 +169,5 @@ A window filling its whole screen, over the taskbar, its title bar showing only 
 _Avoid_: Zen mode, kiosk, presentation mode, borderless
 
 **Settings**:
-The reader's choices that every window shares (editor, zoom, theme, backdrop, accent color, Full width, the Overview ruler), kept in one file and changed from the settings flyout under the title bar's gear.
+The reader's choices that every window shares (editor, zoom, theme, backdrop, accent color, Full width, the Overview ruler, Remote images), kept in one file and changed from the settings flyout under the title bar's gear.
 _Avoid_: Preferences, options, config

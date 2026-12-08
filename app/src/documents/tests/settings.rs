@@ -278,3 +278,133 @@ fn windows_accent_change_before_a_page_asks_reaches_it_when_it_asks() {
         [(_, Message::Settings(settings))] if settings.windows_accent == Some(AccentScale::sample())
     ));
 }
+
+const REMOTE_IMAGE: &str = "![The sun](https://example.com/sun.png)\n";
+const LOADED: &str = r#"src="https://example.com/sun.png""#;
+
+/// Whether `window`'s page was told to ask for its document again.
+fn asked_again(recorder: &Recorder, window: &str) -> bool {
+    recorder
+        .sent()
+        .contains(&to(window, Message::AskForDocument))
+}
+
+#[test]
+fn remote_images_are_blocked_for_a_reader_who_never_switched_them_on() {
+    let (documents, _) = documents();
+    let window = open_new(&documents, &document("remote-blocked", REMOTE_IMAGE));
+    let html = rendered_html(&documents, &window);
+    assert!(html.contains(r#"<img alt="The sun">"#), "{html}");
+    assert!(!html.contains("example.com"), "{html}");
+}
+
+#[test]
+fn switching_remote_images_on_and_off_renders_the_shown_document_again() {
+    let (documents, recorder) = documents();
+    let window = open_new(&documents, &document("remote-switched", REMOTE_IMAGE));
+    let shown = take(&documents, &window, None);
+
+    let _ = documents.change_settings(|settings| settings.remote_images = true);
+    assert!(asked_again(&recorder, &window), "{:?}", recorder.sent());
+    let loaded = handover(&documents, &window, Some(shown));
+    assert_eq!(loaded.place, Place::Reload);
+    let html = html_of(loaded.render);
+    assert!(html.contains(LOADED), "{html}");
+    documents.arrived(&window, shown);
+
+    let before_off = recorder.sent().len();
+    let _ = documents.change_settings(|settings| settings.remote_images = false);
+    assert!(
+        recorder.sent()[before_off..].contains(&to(&window, Message::AskForDocument)),
+        "{:?}",
+        recorder.sent()
+    );
+    let blocked = handover(&documents, &window, Some(shown));
+    assert_eq!(blocked.place, Place::Reload);
+    assert!(!html_of(blocked.render).contains(LOADED));
+}
+
+/// A window that shows a document of the test's own with a remote image, which its page asked for
+/// and placed, and is given another, on its way (ticket 38): the window's label and the held
+/// document's file and showing.
+fn window_holding_a_remote_image(documents: &Documents, test: &str) -> (String, PathBuf, Showing) {
+    let held = document(test, REMOTE_IMAGE);
+    let window = open_new(documents, &held);
+    let shown = take(documents, &window, None);
+    let _loading = start_loading(documents, &window, Some(shown), &manifest());
+    (window, held, shown)
+}
+
+#[test]
+fn document_held_behind_one_on_its_way_renders_with_the_new_choice_after_stop() {
+    let (documents, recorder) = documents();
+    let (window, _, held) = window_holding_a_remote_image(&documents, "remote-held");
+    let _ = documents.change_settings(|settings| settings.remote_images = true);
+    let told = recorder.sent().len();
+    assert!(documents.stop(&window, Some(held)));
+    assert_eq!(
+        recorder.sent()[told..],
+        [to(&window, Message::AskForDocument)]
+    );
+    let again = handover(&documents, &window, Some(held));
+    assert_eq!(again.place, Place::Reload);
+    let html = html_of(again.render);
+    assert!(html.contains(LOADED), "{html}");
+}
+
+#[test]
+fn document_held_behind_one_on_its_way_and_gone_stays_gone_after_switching_remote_images() {
+    let (documents, recorder) = documents();
+    let (window, held_file, held) = window_holding_a_remote_image(&documents, "remote-held-gone");
+    let mut on_change = watch_callback(&documents, &window, &held_file);
+    std::fs::remove_file(&held_file).unwrap();
+    on_change(Change::Gone);
+    let _ = documents.change_settings(|settings| settings.remote_images = true);
+    let told = recorder.sent().len();
+    assert!(documents.stop(&window, Some(held)));
+    assert_eq!(recorder.sent()[told..], [to(&window, Message::Gone(held))]);
+}
+
+#[test]
+fn document_on_its_way_renders_with_the_new_choice() {
+    let (documents, recorder) = documents();
+    let window = open_new(&documents, &manifest());
+    let shown = take(&documents, &window, None);
+    let on_its_way = document("remote-on-its-way", REMOTE_IMAGE);
+    let started = start_loading(&documents, &window, Some(shown), &on_its_way);
+    let _ = documents.change_settings(|settings| settings.remote_images = true);
+    assert!(asked_again(&recorder, &window), "{:?}", recorder.sent());
+    let again = handover(&documents, &window, Some(shown));
+    assert_eq!(again.showing, started.showing);
+    assert_eq!(again.place, Place::Show { heading: None });
+    let html = html_of(again.render);
+    assert!(html.contains(LOADED), "{html}");
+}
+
+#[test]
+fn document_given_after_switching_remote_images_on_shows_them() {
+    let (documents, _) = documents();
+    let _ = documents.change_settings(|settings| settings.remote_images = true);
+    let window = open_new(&documents, &document("remote-given-after", REMOTE_IMAGE));
+    let html = rendered_html(&documents, &window);
+    assert!(html.contains(LOADED), "{html}");
+}
+
+#[test]
+fn other_settings_changes_render_no_document_again() {
+    let (documents, recorder) = documents();
+    let window = open_new(&documents, &document("remote-other-change", REMOTE_IMAGE));
+    let _ = handover(&documents, &window, None);
+    let _ = documents.change_settings(|settings| settings.zoom = Zoom::from(150));
+    let _ = documents.change_settings(|settings| settings.remote_images = false);
+    assert!(!asked_again(&recorder, &window), "{:?}", recorder.sent());
+}
+
+#[test]
+fn window_without_a_document_is_not_asked_again_when_remote_images_change() {
+    let (documents, recorder) = documents();
+    let window = open_empty(&documents);
+    documents.page_asks(&window);
+    let _ = documents.change_settings(|settings| settings.remote_images = true);
+    assert!(!asked_again(&recorder, &window), "{:?}", recorder.sent());
+}

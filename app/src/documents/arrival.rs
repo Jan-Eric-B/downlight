@@ -62,6 +62,7 @@ impl Documents {
     pub fn stop(&self, window: &str, page_shows: Option<Showing>) -> Stopped {
         let (left, message) = {
             let mut table = self.lock();
+            let remote_images = table.remote_images;
             let Some(record) = table.windows.get_mut(window) else {
                 return false;
             };
@@ -79,7 +80,7 @@ impl Documents {
                 put_back.and_then(|shown| {
                     let missed = shown.missed.take()?;
                     if missed != Change::Gone {
-                        shown.start_reload();
+                        shown.start_reload(remote_images);
                     }
                     Some(match missed {
                         Change::Gone => Message::Gone(shown.showing),

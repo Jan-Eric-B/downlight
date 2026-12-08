@@ -42,11 +42,15 @@ fn fixture_documents() -> TestResult<Vec<PathBuf>> {
 /// that the HTML doesn't depend on where the repository is checked out or what is next to it.
 fn render(document: &Path) -> TestResult<RenderedDocument> {
     let bytes = fs::read(document)?;
-    Ok(downlight_core::render(
-        &bytes,
+    let images = downlight_core::ImageSources::new(
         Path::new(file_name(document)?),
         "http://image.localhost",
+        downlight_core::RemoteImages::Load,
         Nothing,
+    );
+    Ok(downlight_core::render(
+        &bytes,
+        images,
         &downlight_core::Leave::new(),
     )?)
 }
