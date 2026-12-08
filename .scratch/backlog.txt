@@ -38,16 +38,14 @@ slideshow/01 | Marp slideshow | triage | not blocked; F5 is Reload already; rela
 local-files/01 | Open non-Markdown local files with their default app, opt-in | triage | not blocked; a new link action; safety of untrusted link targets
 macos-port/01 | The macOS port | triage | not blocked; title bar (ADR 0005), per-OS module, signing; every Windows-only feature needs a macOS answer
 linux-port/01 | The Linux port | triage | not blocked; WebKitGTK must support what the page uses (CSS Highlights, content-visibility); per-OS module
-remote-images/01 | A setting to block remote images | triage | not blocked; before publishing; may sit in the flyout's "View" group (ruler/02)
 discoverability/01 | The Shortcut list | ready | not blocked; page only; F1, the settings flyout's link, the empty window's line; first in Esc's order (before the lightbox)
 discoverability/02 | The Back button | ready | not blocked; page only; the view tells when History changes, so buttons refresh after a heading link
-discoverability/03 | First-time readers check the commands | human | blocked by discoverability/01 and 02, image-lightbox/02 to 09, tables/01 to 04, remote-images/01, about/01; before publishing
+discoverability/03 | First-time readers check the commands | human | blocked by discoverability/01 and 02, image-lightbox/02 to 09, tables/01 to 04, about/01; before publishing
 wd/16 | Mica never shows as active | info | not blocked; blocks wd/15
 wd/15 | The backdrops against Windows' own | info | blocked by wd/16
 right-to-left/01 | Right-to-left text (dir="auto" on blocks, as GitHub) | triage, small | not blocked; changes every rendered fixture, so avoid running it beside another rendering change (mermaid-and-math, other-formats); as it rewrites the fixtures anyway, a good time for the core to write a code block's code lines on its pre (see mermaid-and-math/01)
 tables/06 | Filter a table's rows | triage | blocked by tables/01 to 05; may become a Find option instead (find-options/01)
 copy-as-markdown/05 | A document's own heading anchor markup is lost to both copies | ready | not blocked; rendering change (fixtures), avoid running it beside right-to-left/01 or another rendering change
-paste-markdown/05 | Drops onto the page reach Downlight's drop target | human | not blocked; built, only the owner's hand checks in the release build are left
 
 Deferred to the end of the project (speed work, see above):
 outline/06 | Outline: large documents, measured | ready | blocked by outline/01, 03 and 04; does not wait for v1/39

@@ -291,7 +291,7 @@ Since 2026-11-20 every item below has a ticket of its own, linked from it, and t
 - writing ticks to the file, opt-in: [ticket](../writing-ticks/issues/01-writing-ticks-to-the-file.md);
 - opening non-Markdown local files with their default app, opt-in: [ticket](../local-files/issues/01-open-local-files-with-their-default-app.md);
 - the macOS port with vibrancy, and the Linux port: [macOS](../macos-port/issues/01-macos-port.md), [Linux](../linux-port/issues/01-linux-port.md);
-- before publishing: a setting to block remote images, and a review of how discoverable the commands are: [remote images](../remote-images/issues/01-a-setting-to-block-remote-images.md), [discoverability](../discoverability/issues/01-review-how-discoverable-the-commands-are.md).
+- before publishing: a setting to block remote images, and a review of how discoverable the commands are: [remote images](../archive/remote-images/issues/01-a-setting-to-block-remote-images.md), [discoverability](../discoverability/issues/01-review-how-discoverable-the-commands-are.md).
 
 **Added 2026-11-20 from the [mdhero comparison](../mdhero-comparison/features.md)**, on no list before:
 
