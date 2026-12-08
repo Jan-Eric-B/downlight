@@ -2,6 +2,8 @@
 
 Downlight, a small, fast viewer for Markdown files.
 
+Downlight is an early pre-release, so expect rough edges and changes between versions.
+
 Downlight shows a Markdown file the way GitHub renders it, in a window of its own, and shows it again at the same place whenever the file changes. It only reads: to change the file, Edit opens it in your editor, at the line you are reading when the editor takes one. Downlight is free software under the GNU General Public License v3.0, so a program built from its code must be shared under the same license when it is distributed (see [License](#license)).
 
 ![Downlight showing a document with a tip, a task list, a table and highlighted code](docs/images/screenshot.png)
@@ -16,7 +18,7 @@ A window opens and shows `notes.md`. Every file you name opens in a window of it
 
 Downlight runs on Windows x64 and needs the Microsoft Edge WebView2 Runtime, which Windows 11 includes. Other systems aren't supported yet.
 
-Download the installer, such as `Downlight_0.1.0_x64-setup.exe`, from the [latest release](https://github.com/Jan-Eric-B/downlight/releases/latest) and run it. It installs for your user only, without admin rights, and:
+Download the installer, such as `Downlight_0.1.0_x64-setup.exe`, from the newest release on the [releases page](https://github.com/Jan-Eric-B/downlight/releases) and run it. It installs for your user only, without admin rights, and:
 
 - adds Downlight to "Open with" and to Default apps for `.md`, `.markdown`, `.mdown`, `.mkd`, `.mkdn` and `.mdwn` files
 - adds its folder to your `PATH`, so `downlight` works in a new terminal
@@ -71,6 +73,14 @@ The common commands and their shortcuts:
 
 Right-click the document for every command, with its shortcut beside it. Export to HTML, which saves the document as one HTML file with its local images inside, is there too.
 
+While you read:
+
+- code blocks with a language are highlighted as on GitHub
+- task list items can be ticked, and the ticks are never written to the file
+- Alt+Up and Alt+Down jump between headings
+- the file name in the title bar shows the document's lines and words when you point at it, and selected text shows its words and characters at the bottom right
+- a large document shows how long it has been on its way, and Esc stops it
+
 ## Configuration
 
 Open the settings with the gear in the title bar, or Ctrl+Comma. Every window shares them, and Downlight keeps them in `%APPDATA%\io.github.jan-eric-b.downlight\settings.json`.
@@ -89,6 +99,8 @@ Open the settings with the gear in the title bar, or Ctrl+Comma. Every window sh
 ## Help
 
 To ask a question or report a bug, open an issue on [GitHub](https://github.com/Jan-Eric-B/downlight/issues).
+
+To report a security problem, follow [SECURITY.md](SECURITY.md) and report it privately, not in a public issue.
 
 ## Contributing
 
