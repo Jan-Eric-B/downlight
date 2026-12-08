@@ -20,7 +20,7 @@ notify = "8.2.2"
 rfd = { version = "0.18.0", default-features = false }
 serde = "1.0.229"
 # The settings file (ticket 15). Already in the tree through Tauri.
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 # No default features, for size: drops dynamic-acl and compression. The Linux port adds x11 and
 # dbus back.
 tauri = { version = "2.12.5", default-features = false, features = ["wry", "common-controls-v6"] }
