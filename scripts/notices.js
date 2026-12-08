@@ -5,7 +5,8 @@
 // (`--write`).
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { build } from "vite";
 
@@ -33,10 +34,13 @@ function cargo(args, hint) {
   }
 }
 
-/** The license texts of the crates in the app's release build, each with the crates under it.
- * The target, the accepted licenses and the left-out crates are app/notices/about.toml's. */
-function rustCrateLicenses() {
-  const about = JSON.parse(
+/** cargo-about's JSON report on the app's release build, configured by app/notices/about.toml. */
+function cargoAboutReport() {
+  // cargo-about refuses to write to standard output when any process above it is PowerShell, as
+  // every `run` step on GitHub's Windows runners is, so it writes to a file instead.
+  const folder = mkdtempSync(join(tmpdir(), "downlight-notices-"));
+  const output = join(folder, "about.json");
+  try {
     cargo(
       [
         "about",
@@ -49,11 +53,21 @@ function rustCrateLicenses() {
         relative(ROOT, ABOUT_CONFIG),
         "--format",
         "json",
+        "--output-file",
+        output,
       ],
       "The check command needs cargo-about: `cargo install --locked cargo-about --features cli`.",
-    ),
-  );
-  return about.licenses.map((license) => ({
+    );
+    return JSON.parse(readFileSync(output, "utf8"));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+/** The license texts of the crates in the app's release build, each with the crates under it.
+ * The target, the accepted licenses and the left-out crates are app/notices/about.toml's. */
+function rustCrateLicenses() {
+  return cargoAboutReport().licenses.map((license) => ({
     name: license.name,
     id: license.id,
     text: license.text,
