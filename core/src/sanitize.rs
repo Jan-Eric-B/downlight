@@ -510,25 +510,8 @@ fn allowed_classes<'v>(element: &str, classes: &'v str) -> Option<Cow<'v, str>> 
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
     use super::FILTERED_TAGS;
-    use crate::Leave;
-    use crate::files::fake::FakeFiles;
-    use crate::render;
-
-    fn html_of(markdown: &str) -> String {
-        render(
-            markdown.as_bytes(),
-            Path::new("README.md"),
-            "http://image.localhost",
-            FakeFiles::default(),
-            &Leave::new(),
-        )
-        .unwrap()
-        .as_str()
-        .to_owned()
-    }
+    use crate::render::test_support::html_of;
 
     #[test]
     fn details_with_summary_renders() {

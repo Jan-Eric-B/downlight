@@ -105,22 +105,12 @@ fn breaks_text(tag: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
     use super::Counts;
-    use crate::files::fake::FakeFiles;
-    use crate::{Leave, render};
+    use crate::Leave;
+    use crate::render::test_support::rendered;
 
     fn counts_of(markdown: &str) -> Counts {
-        render(
-            markdown.as_bytes(),
-            Path::new("README.md"),
-            "http://image.localhost",
-            FakeFiles::default(),
-            &Leave::new(),
-        )
-        .unwrap()
-        .counts()
+        rendered(markdown.as_bytes()).counts()
     }
 
     fn lines_of(markdown: &str) -> usize {
@@ -157,15 +147,7 @@ mod tests {
     fn utf_16_file_counts_its_lines_as_text() {
         // "a\nb\n" in UTF-16 LE with a byte order mark.
         let bytes = [0xff, 0xfe, b'a', 0, b'\n', 0, b'b', 0, b'\n', 0];
-        let rendered = render(
-            &bytes,
-            Path::new("README.md"),
-            "http://image.localhost",
-            FakeFiles::default(),
-            &Leave::new(),
-        )
-        .unwrap();
-        assert_eq!(rendered.counts(), Counts { lines: 2, words: 2 });
+        assert_eq!(rendered(&bytes).counts(), Counts { lines: 2, words: 2 });
     }
 
     #[test]

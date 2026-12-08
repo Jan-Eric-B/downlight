@@ -1,9 +1,9 @@
 // The settings flyout (window design ticket 08): the reader's Theme, Backdrop, Accent color, View
-// (overview ruler ticket 02) and Edit with, under the title bar's gear, above the document rather
-// than over the whole window, so each choice shows on the document at once. A choice is a
-// `SettingChange`, which the app keeps in the settings and sends every window; the flyout shows
-// the settings as every window hears them (`whenSettingsChange`), so a change from another window
-// shows here too.
+// (overview ruler ticket 02, remote images ticket 01) and Edit with, under the title bar's gear,
+// above the document rather than over the whole window, so each choice shows on the document at
+// once. A choice is a `SettingChange`, which the app keeps in the settings and sends every window;
+// the flyout shows the settings as every window hears them (`whenSettingsChange`), so a change
+// from another window shows here too.
 //
 // The gear is the `settings` command's button (commands.ts), which only toggles the flyout. The
 // flyout is a title bar flyout (title-bar-flyout.ts), which places it under the gear, closes it on
@@ -109,33 +109,48 @@ function choiceGroup<V extends string>(
   };
 }
 
+/** A checkbox with its label around it, which runs `toggled` with what the box shows. */
+function checkbox(
+  label: string,
+  toggled: (on: boolean) => void,
+): { label: HTMLLabelElement; input: HTMLInputElement } {
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.addEventListener("change", () => {
+    toggled(input.checked);
+  });
+  const element = document.createElement("label");
+  element.append(input, label);
+  return { label: element, input };
+}
+
 /**
- * View: the Overview ruler checkbox (overview ruler ticket 02), which sets the ruler to what the
- * box shows once the reader toggles it, and `show`s what the settings hold.
+ * View: the Overview ruler checkbox (overview ruler ticket 02) and the Remote images one (remote
+ * images ticket 01), each of which sets its setting to what the box shows once the reader toggles
+ * it, and `show`s what the settings hold.
  */
 function viewGroup(): {
   element: HTMLFieldSetElement;
-  show(on: boolean): void;
+  show(settings: PageSettings): void;
 } {
   const element = fieldset("View");
   const choices = document.createElement("div");
   choices.className = "choices";
-  const input = document.createElement("input");
-  input.type = "checkbox";
-  input.addEventListener("change", () => {
-    void changeSetting({
-      setting: "overviewRuler",
-      overviewRuler: input.checked,
-    });
+  const ruler = checkbox("Overview ruler", (on) => {
+    void changeSetting({ setting: "overviewRuler", overviewRuler: on });
   });
-  const label = document.createElement("label");
-  label.append(input, "Overview ruler");
-  choices.append(label);
+  const remoteImages = checkbox("Remote images", (on) => {
+    void changeSetting({ setting: "remoteImages", remoteImages: on });
+  });
+  remoteImages.label.title =
+    "Load a document's images from the web. A server can tell when its image is loaded.";
+  choices.append(ruler.label, remoteImages.label);
   element.append(choices);
   return {
     element,
-    show(on) {
-      input.checked = on;
+    show(settings) {
+      ruler.input.checked = settings.overviewRuler;
+      remoteImages.input.checked = settings.remoteImages;
     },
   };
 }
@@ -280,7 +295,7 @@ export function startSettingsFlyout(signal?: AbortSignal): void {
     theme.show(settings.theme);
     backdrop.show(settings.backdrop);
     accentColor.show(settings.accentColor);
-    view.show(settings.overviewRuler);
+    view.show(settings);
   };
   const stopFollowing = whenSettingsChange(show);
 

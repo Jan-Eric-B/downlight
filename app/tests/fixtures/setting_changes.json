@@ -37,6 +37,14 @@
     "overviewRuler": true,
     "setting": "overviewRuler"
   },
+  "remoteImagesOff": {
+    "remoteImages": false,
+    "setting": "remoteImages"
+  },
+  "remoteImagesOn": {
+    "remoteImages": true,
+    "setting": "remoteImages"
+  },
   "resetZoom": {
     "change": "reset",
     "setting": "zoom"

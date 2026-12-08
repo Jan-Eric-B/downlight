@@ -14,15 +14,17 @@ type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 
 /// The core's HTML for `bytes`.
 fn rendered(bytes: &[u8]) -> TestResult<String> {
-    Ok(downlight_core::render(
-        bytes,
+    let images = downlight_core::ImageSources::new(
         Path::new("a.md"),
         "http://image.localhost",
+        downlight_core::RemoteImages::Load,
         Nothing,
-        &downlight_core::Leave::new(),
-    )?
-    .as_str()
-    .to_owned())
+    );
+    Ok(
+        downlight_core::render(bytes, images, &downlight_core::Leave::new())?
+            .as_str()
+            .to_owned(),
+    )
 }
 
 /// A point of the file as `data-sourcepos` names it: its line and column.

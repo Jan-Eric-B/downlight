@@ -336,27 +336,12 @@ impl Spans {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
     use std::time::Duration;
 
     use super::{HIGHLIGHT_LIMIT, HighlightLimit, RULES, THEME};
     use crate::Leave;
-    use crate::files::fake::FakeFiles;
-    use crate::render;
     use crate::render::render_within;
-
-    fn html_of(markdown: &str) -> String {
-        render(
-            markdown.as_bytes(),
-            Path::new("README.md"),
-            "http://image.localhost",
-            FakeFiles::default(),
-            &Leave::new(),
-        )
-        .unwrap()
-        .as_str()
-        .to_owned()
-    }
+    use crate::render::test_support::{html_of, readme_images};
 
     #[test]
     fn theme_has_a_scope_for_every_rule() {
@@ -450,17 +435,10 @@ mod tests {
     };
 
     fn html_within(markdown: &str, limit: HighlightLimit) -> String {
-        render_within(
-            markdown.as_bytes(),
-            Path::new("README.md"),
-            "http://image.localhost",
-            FakeFiles::default(),
-            &Leave::new(),
-            limit,
-        )
-        .unwrap()
-        .as_str()
-        .to_owned()
+        render_within(markdown.as_bytes(), readme_images(), &Leave::new(), limit)
+            .unwrap()
+            .as_str()
+            .to_owned()
     }
 
     /// `lines` lines of Rust, each `line_size` bytes long without its line ending.

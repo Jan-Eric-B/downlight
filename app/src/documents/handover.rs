@@ -98,6 +98,7 @@ impl Documents {
         self.page_hears_settings(window);
         let mut table = self.lock();
         let request = table.next_request();
+        let remote_images = table.remote_images;
         let record = table.windows.get_mut(window)?;
         let steps = record.now.history.steps();
         let Some(shown) = record.now.shown.as_mut() else {
@@ -119,7 +120,7 @@ impl Documents {
         let render = shown
             .render_ahead
             .take()
-            .unwrap_or_else(|| render::start(&shown.path).0);
+            .unwrap_or_else(|| render::start(&shown.path, remote_images).0);
         // The page waits only for its latest request's render, as after a save or F5 during a
         // load, so the one before is left (ticket 38) as it is dropped, its bytes with it.
         shown.rendering = Some(Handed::new(render.leaver(), request));
@@ -384,11 +385,15 @@ pub fn contract_samples() -> serde_json::Result<serde_json::Value> {
          Access is denied.",
     );
     let rendered = || {
-        downlight_core::render(
-            b"# Install\n\nRun the installer.\n",
+        let images = downlight_core::ImageSources::new(
             Path::new("a.md"),
             "",
+            downlight_core::RemoteImages::Block,
             Disk,
+        );
+        downlight_core::render(
+            b"# Install\n\nRun the installer.\n",
+            images,
             &downlight_core::Leave::new(),
         )
         .map(Content::Document)

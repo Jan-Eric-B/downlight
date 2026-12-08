@@ -38,6 +38,9 @@ pub enum SettingChange {
     /// The overview ruler as the reader checked or unchecked it in the settings flyout (overview
     /// ruler ticket 02), set rather than switched like the flyout's other choices.
     OverviewRuler { overview_ruler: bool },
+    /// Remote images as the reader checked or unchecked them in the settings flyout (remote
+    /// images ticket 01), set like the overview ruler.
+    RemoteImages { remote_images: bool },
     /// "Default" under Edit with in the settings flyout (window design ticket 08): Edit forgets
     /// the chosen editor and opens the text file program again, or Notepad. Choosing an editor stays a command
     /// of its own (`choose_editor`), since it opens a dialog.
@@ -54,6 +57,7 @@ impl SettingChange {
             Self::Backdrop { backdrop } => settings.backdrop = backdrop,
             Self::AccentColor { accent_color } => settings.accent_color = accent_color,
             Self::OverviewRuler { overview_ruler } => settings.overview_ruler = overview_ruler,
+            Self::RemoteImages { remote_images } => settings.remote_images = remote_images,
             Self::ClearEditor => settings.editor = None,
         }
     }
@@ -67,6 +71,7 @@ impl SettingChange {
             Self::Backdrop { .. } => "The backdrop",
             Self::AccentColor { .. } => "The accent color",
             Self::OverviewRuler { .. } => "The overview ruler",
+            Self::RemoteImages { .. } => "The Remote images setting",
             Self::ClearEditor => "Edit with Default",
         }
     }
@@ -95,10 +100,15 @@ pub fn contract_samples() -> serde_json::Result<serde_json::Value> {
         | SettingChange::OverviewRuler {
             overview_ruler: true | false,
         }
+        | SettingChange::RemoteImages {
+            remote_images: true | false,
+        }
         | SettingChange::ClearEditor => {}
     };
     let overview_ruler =
         |overview_ruler| serde_json::to_value(SettingChange::OverviewRuler { overview_ruler });
+    let remote_images =
+        |remote_images| serde_json::to_value(SettingChange::RemoteImages { remote_images });
     let zoom = |change| serde_json::to_value(SettingChange::Zoom { change });
     let theme = |theme| serde_json::to_value(SettingChange::Theme { theme });
     let backdrop = |backdrop| serde_json::to_value(SettingChange::Backdrop { backdrop });
@@ -120,6 +130,8 @@ pub fn contract_samples() -> serde_json::Result<serde_json::Value> {
         "accentColorWindows": accent_color(AccentColor::Windows)?,
         "overviewRulerOn": overview_ruler(true)?,
         "overviewRulerOff": overview_ruler(false)?,
+        "remoteImagesOn": remote_images(true)?,
+        "remoteImagesOff": remote_images(false)?,
         "clearEditor": serde_json::to_value(SettingChange::ClearEditor)?,
     }))
 }
@@ -242,6 +254,37 @@ mod tests {
     }
 
     #[test]
+    fn remote_images_are_set_to_what_the_reader_checked_and_leave_the_rest() {
+        let on = changed(
+            Settings::default(),
+            SettingChange::RemoteImages {
+                remote_images: true,
+            },
+        );
+        assert_eq!(
+            on,
+            Settings {
+                remote_images: true,
+                ..Settings::default()
+            }
+        );
+        let off = changed(
+            on,
+            SettingChange::RemoteImages {
+                remote_images: false,
+            },
+        );
+        assert_eq!(off, Settings::default());
+    }
+
+    #[test]
+    fn remote_images_change_is_the_one_the_page_sends() {
+        let change: SettingChange =
+            serde_json::from_str(r#"{ "setting": "remoteImages", "remoteImages": true }"#).unwrap();
+        assert!(changed(Settings::default(), change).remote_images);
+    }
+
+    #[test]
     fn overview_ruler_change_is_the_one_the_page_sends() {
         let change: SettingChange =
             serde_json::from_str(r#"{ "setting": "overviewRuler", "overviewRuler": false }"#)
@@ -281,6 +324,12 @@ mod tests {
             (
                 SettingChange::SwitchFullWidth,
                 "Full width holds until Downlight closes.",
+            ),
+            (
+                SettingChange::RemoteImages {
+                    remote_images: true,
+                },
+                "The Remote images setting holds until Downlight closes.",
             ),
         ] {
             // Without a config folder no change is saved.

@@ -890,6 +890,9 @@ test("the page's changes of the settings are each one the app takes, with its ke
   // The sampled settings have the overview ruler off: checked, then unchecked again.
   flyoutChoice("Overview ruler").click();
   flyoutChoice("Overview ruler").click();
+  // They have remote images on: unchecked, then checked again.
+  flyoutChoice("Remote images").click();
+  flyoutChoice("Remote images").click();
   flyoutChoice("Default").click();
   await settle();
   expect(sent.map(inKeyOrder).toSorted()).toEqual(

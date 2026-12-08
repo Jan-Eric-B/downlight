@@ -145,6 +145,13 @@ function overviewRuler(): HTMLInputElement {
   return box;
 }
 
+/** View's Remote images checkbox. */
+function remoteImages(): HTMLInputElement {
+  const box = choice("View", "Remote images");
+  expect(box.type).toBe("checkbox");
+  return box;
+}
+
 function chooseButton(): HTMLButtonElement {
   const found = [...group("Edit with").querySelectorAll("button")].find(
     (button) => button.textContent === "Choose...",
@@ -290,6 +297,7 @@ test("opening puts the focus on the reader's theme, and Tab moves through the co
     choice("Backdrop", "Acrylic"),
     choice("Accent color", "Amber"),
     overviewRuler(),
+    remoteImages(),
     choice("Edit with", "Notepad++"),
     chooseButton(),
   ];
@@ -341,7 +349,7 @@ test("the flyout shows the settings as they are, and follows a change from any w
 test("View's Overview ruler is checked while the settings show the ruler, and follows a change from any window", async () => {
   await startPage();
   await openWithTheGear();
-  expect(choicesIn("View")).toEqual(["Overview ruler"]);
+  expect(choicesIn("View")).toEqual(["Overview ruler", "Remote images"]);
   expect(overviewRuler().checked).toBe(true);
 
   await tell("settings", { ...ON_WINDOWS, overviewRuler: false });
@@ -370,6 +378,47 @@ test("toggling Overview ruler asks the app to set the ruler to what the box show
   expect(changes).toEqual([
     { setting: "overviewRuler", overviewRuler: false },
     { setting: "overviewRuler", overviewRuler: true },
+  ]);
+});
+
+test("View's Remote images is unchecked for a reader who never switched them on, and follows a change from any window", async () => {
+  await startPage();
+  await openWithTheGear();
+  expect(remoteImages().checked).toBe(false);
+
+  await tell("settings", { ...ON_WINDOWS, remoteImages: true });
+  expect(remoteImages().checked).toBe(true);
+  await tell("settings", { ...ON_WINDOWS, remoteImages: false });
+  expect(remoteImages().checked).toBe(false);
+});
+
+test("a window opened with remote images switched on shows Remote images checked", async () => {
+  await startPage({ ...ON_WINDOWS, remoteImages: true });
+  await openWithTheGear();
+  expect(remoteImages().checked).toBe(true);
+});
+
+test("Remote images says what loading them means", async () => {
+  await startPage();
+  await openWithTheGear();
+  expect(remoteImages().closest("label")?.title).toBe(
+    "Load a document's images from the web. A server can tell when its image is loaded.",
+  );
+});
+
+test("toggling Remote images asks the app to set them to what the box shows for every window", async () => {
+  await startPage();
+  await openWithTheGear();
+  remoteImages().click();
+  await settle();
+  expect(changes).toEqual([{ setting: "remoteImages", remoteImages: true }]);
+
+  await tell("settings", { ...ON_WINDOWS, remoteImages: true });
+  remoteImages().click();
+  await settle();
+  expect(changes).toEqual([
+    { setting: "remoteImages", remoteImages: true },
+    { setting: "remoteImages", remoteImages: false },
   ]);
 });
 

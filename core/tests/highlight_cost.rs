@@ -69,15 +69,15 @@ fn code_of(size: usize, one_line: bool) -> String {
 #[allow(clippy::expect_used)]
 fn render_block(token: &str, code: &str) -> (Duration, String) {
     let markdown = format!("```{token}\n{code}```\n");
-    let started = Instant::now();
-    let html = downlight_core::render(
-        markdown.as_bytes(),
+    let images = downlight_core::ImageSources::new(
         Path::new("cost.md"),
         "http://image.localhost",
+        downlight_core::RemoteImages::Load,
         Nothing,
-        &downlight_core::Leave::new(),
-    )
-    .expect("the code is text, so it renders");
+    );
+    let started = Instant::now();
+    let html = downlight_core::render(markdown.as_bytes(), images, &downlight_core::Leave::new())
+        .expect("the code is text, so it renders");
     (started.elapsed(), html.as_str().to_owned())
 }
 

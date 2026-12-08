@@ -78,6 +78,7 @@ impl Documents {
     fn changed(&self, window: &str, key: &Path, change: Change) {
         let message = {
             let mut table = self.lock();
+            let remote_images = table.remote_images;
             if let Some(held) = table.held_mut(window, key) {
                 held.missed = Some(change);
                 return;
@@ -87,7 +88,7 @@ impl Documents {
             };
             match change {
                 Change::Changed | Change::Back => {
-                    shown.start_reload();
+                    shown.start_reload(remote_images);
                     Message::AskForDocument
                 }
                 Change::Gone => Message::Gone(shown.showing),

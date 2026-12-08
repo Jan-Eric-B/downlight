@@ -12,6 +12,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use downlight_core::RemoteImages;
 use serde::{Deserialize, Deserializer, Serialize};
 
 #[cfg(doc)]
@@ -63,6 +64,10 @@ pub struct Settings {
     /// The color scale of what Downlight adds to a document (window design tickets 08 and 09).
     #[serde(deserialize_with = "or_default")]
     pub accent_color: AccentColor,
+    /// Whether a document's remote images load (remote images ticket 01): off for a reader who never
+    /// switched them on, so a document can't tell a server it was read unless the reader allows it.
+    #[serde(deserialize_with = "or_default")]
+    pub remote_images: bool,
 }
 
 /// The settings of a reader who changed none: each value's default, but for the overview ruler,
@@ -78,6 +83,7 @@ impl Default for Settings {
             theme: Theme::default(),
             backdrop: Backdrop::default(),
             accent_color: AccentColor::default(),
+            remote_images: false,
         }
     }
 }
@@ -117,6 +123,7 @@ impl Settings {
             theme: self.theme,
             backdrop: self.backdrop,
             accent_color: self.accent_color,
+            remote_images: self.remote_images,
             windows_accent,
         }
     }
@@ -127,6 +134,16 @@ impl Settings {
         WindowLook {
             theme: self.theme,
             backdrop: self.backdrop,
+        }
+    }
+
+    /// Whether documents render with their remote images (remote images ticket 01): every render
+    /// starts with it, and a change of it renders every window's document again.
+    pub fn remote_image_loading(&self) -> RemoteImages {
+        if self.remote_images {
+            RemoteImages::Load
+        } else {
+            RemoteImages::Block
         }
     }
 }
@@ -150,6 +167,9 @@ pub struct PageSettings {
     /// OS can show (window design ticket 08).
     pub backdrop: Backdrop,
     pub accent_color: AccentColor,
+    /// The settings flyout shows whether remote images load; the app renders by it (remote images
+    /// ticket 01).
+    pub remote_images: bool,
     /// Windows' accent scale, which the page colors with while the reader's accent color is
     /// Windows', and changed whenever Windows' changes (window design ticket 09). Not the reader's
     /// choice but the OS's, sent with the settings so that it reaches every page as they do, held
@@ -180,6 +200,7 @@ impl PageSettings {
             theme: Theme::Dark,
             backdrop: Backdrop::None,
             accent_color: AccentColor::Windows,
+            remote_images: true,
             windows_accent: Some(AccentScale::sample()),
         }
     }
@@ -641,6 +662,37 @@ mod tests {
         assert!(error.is_none(), "{error:?}");
         assert!(!restarted.get().overview_ruler);
         assert!(!restarted.get().page(None).overview_ruler);
+    }
+
+    #[test]
+    fn remote_images_default_to_off() {
+        let without_any = Folder::new("remote-images-without-file");
+        let (store, _) = without_any.load();
+        assert!(!store.get().page(None).remote_images);
+        let without_it = Folder::with_file("remote-images-default", r#"{ "zoom": 125 }"#);
+        let (store, error) = without_it.load();
+        assert!(error.is_none(), "{error:?}");
+        assert!(!store.get().remote_images);
+        assert!(!store.get().page(None).remote_images);
+        let broken = Folder::with_file("remote-images-broken", r#"{ "remoteImages": "yes" }"#);
+        let (store, error) = broken.load();
+        assert!(error.is_none(), "{error:?}");
+        assert!(!store.get().remote_images);
+    }
+
+    #[test]
+    fn remote_images_switched_on_stay_on_after_a_restart() {
+        let folder = Folder::new("remote-images-restart");
+        folder
+            .load()
+            .0
+            .change(|settings| settings.remote_images = true)
+            .saved
+            .unwrap();
+        let (restarted, error) = folder.load();
+        assert!(error.is_none(), "{error:?}");
+        assert!(restarted.get().remote_images);
+        assert!(restarted.get().page(None).remote_images);
     }
 
     #[test]
