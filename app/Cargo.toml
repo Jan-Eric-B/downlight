@@ -1,9 +1,10 @@
 [package]
 name = "downlight"
-description = "Downlight, a small, fast viewer for Markdown files."
+description = "Downlight shows Markdown files on Windows the way GitHub does, for people who read more than they edit."
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [build-dependencies]
 tauri-build = { version = "2.7.4", features = [] }

@@ -4,6 +4,7 @@ description = "Decodes and renders Downlight's documents. No Tauri dependency, s
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [dependencies]
 ammonia = "4.2.4"
