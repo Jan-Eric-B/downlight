@@ -147,9 +147,9 @@ function noticesText(crateLicenses, pagePackages, grammars) {
     .size;
   const parts = [
     heading("Third-party notices for Downlight", "="),
-    "Downlight is free software under the GNU General Public License, version 3, in the file\n" +
-      "LICENSE.txt beside this one. It is built with the software below, each part under its\n" +
-      "own license. These are the notices those licenses ask to go with every copy.\n\n" +
+    "Downlight is free software under the GNU General Public License, version 3 or any later\n" +
+      "version, in the file LICENSE.txt beside this one. It is built with the software below, each\n" +
+      "part under its own license. These are the notices those licenses ask to go with every copy.\n\n" +
       `1. Rust crates, which downlight.exe is built from (${String(crateCount)} crates)\n` +
       `2. The page's packages, bundled into downlight.exe (${String(pagePackages.length)} packages)\n` +
       `3. Syntax grammars, which highlight code blocks (${String(grammars.length)} licenses)`,

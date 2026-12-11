@@ -1,10 +1,12 @@
-# <img src="app/icons/icon.svg" width="30" height="30" alt="Downlight icon"> Downlight
+# <img src="app/icons/icon.svg" width="30" height="30" alt=""> Downlight
 
-Downlight, a small, fast viewer for Markdown files.
+Downlight shows Markdown files on Windows the way GitHub does, for people who read more than they edit.
 
 Downlight is an early pre-release, so expect rough edges and changes between versions.
 
-Downlight shows a Markdown file the way GitHub renders it, in a window of its own, and shows it again at the same place whenever the file changes. It only reads: to change the file, Edit opens it in your editor, at the line you are reading when the editor takes one. Downlight is free software under the GNU General Public License v3.0, so a program built from its code must be shared under the same license when it is distributed (see [License](#license)).
+Downlight is mostly written with AI. I maintain, test and use it myself.
+
+Downlight shows a Markdown file the way GitHub renders it, in a window of its own, and shows it again at the same place whenever the file changes. It only reads: to change the file, Edit opens it in your editor, at the line you are reading when the editor takes one. Downlight is free software under the GNU General Public License v3.0 or later, so a program built from its code must be shared under the same license when it is distributed (see [License](#license)).
 
 ![Downlight showing a document with a tip, a task list, a table and highlighted code](docs/images/screenshot.png)
 
@@ -35,7 +37,7 @@ It doesn't make itself the default. To open Markdown files with a double-click, 
 
 ### Build from source
 
-You need [Node.js](https://nodejs.org/) 24, [Rust](https://rustup.rs/) (stable), Git and the [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the "Desktop development with C++" workload, as [Tauri's prerequisites](https://v2.tauri.app/start/prerequisites/) list them. Then build the installer:
+You need [Node.js](https://nodejs.org/) 24, [Rust](https://rustup.rs/) (stable), Git and the Windows prerequisites on [Tauri's prerequisites page](https://v2.tauri.app/start/prerequisites/). Then build the installer:
 
 ```powershell
 git clone https://github.com/Jan-Eric-B/downlight.git
@@ -104,7 +106,7 @@ To report a security problem, follow [SECURITY.md](SECURITY.md) and report it pr
 
 ## Contributing
 
-To build and test from a fresh clone, you need Node.js 24, Rust (stable, with rustfmt and Clippy), the Microsoft C++ Build Tools (see [Build from source](#build-from-source)), [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) and [cargo-about](https://github.com/EmbarkStudios/cargo-about). `npm run check` runs the formatting, lints, type check, license checks and all tests, and a change is done when it passes. `npm run tauri dev` runs the app with the page reloading as you edit it.
+To build and test from a fresh clone, you need Node.js 24, Rust (stable, with rustfmt and Clippy), Tauri's prerequisites (see [Build from source](#build-from-source)), [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) and [cargo-about](https://github.com/EmbarkStudios/cargo-about). `npm run check` runs the formatting, lints, type check, license checks and all tests, and a change is done when it passes. `npm run tauri dev` runs the app with the page reloading as you edit it.
 
 ```powershell
 cargo install --locked cargo-deny
@@ -118,4 +120,4 @@ The terms Downlight's code and docs use are in [GLOSSARY.md](GLOSSARY.md), the r
 
 ## License
 
-GNU General Public License v3.0, see [LICENSE](LICENSE).
+GPL-3.0-or-later (GNU General Public License v3.0 or later), see [LICENSE](LICENSE).

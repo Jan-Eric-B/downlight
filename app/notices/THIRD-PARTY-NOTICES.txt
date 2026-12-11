@@ -1,9 +1,9 @@
 Third-party notices for Downlight
 =================================
 
-Downlight is free software under the GNU General Public License, version 3, in the file
-LICENSE.txt beside this one. It is built with the software below, each part under its
-own license. These are the notices those licenses ask to go with every copy.
+Downlight is free software under the GNU General Public License, version 3 or any later
+version, in the file LICENSE.txt beside this one. It is built with the software below, each
+part under its own license. These are the notices those licenses ask to go with every copy.
 
 1. Rust crates, which downlight.exe is built from (257 crates)
 2. The page's packages, bundled into downlight.exe (3 packages)
