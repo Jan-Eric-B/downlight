@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, test } from "vitest";
-import { documentHeadings } from "./headings";
+import { afterEach, beforeEach, expect, onTestFinished, test } from "vitest";
+import { documentHeadings, whenHeadingsChange } from "./headings";
 import { afterNextFrame } from "./reading-position";
 import {
   closeRulerWindow,
@@ -37,24 +37,23 @@ const LONGER_THAN_A_SLICE = Array.from(
 test("a long document's heading marks show as its list grows, and all of them once it is complete", async () => {
   layOut(1);
   showInTurn(LONGER_THAN_A_SLICE);
+  // Read as each slice joins the list, which the strip shows a frame or more later: the marks
+  // drawn then are of the list before it. Sampling a frame at a time after the document is shown
+  // missed them on a busy machine, whose first sample came after the last slice.
+  const lowestAsTheListGrows: number[] = [];
+  onTestFinished(
+    whenHeadingsChange(({ headings }) => {
+      if (headings.length > 0)
+        lowestAsTheListGrows.push(marks().at(-1)?.top ?? -1);
+    }),
+  );
   await startShowing();
+  while (!documentHeadings().complete) await afterNextFrame();
+  await drawn();
 
-  /** The lowest mark's row each frame, and whether the list was complete then. */
-  const frames: { complete: boolean; lowest: number }[] = [];
-  for (let frame = 0; frame < 1000; frame++) {
-    const { complete } = documentHeadings();
-    frames.push({ complete, lowest: marks().at(-1)?.top ?? -1 });
-    if (complete) break;
-    await afterNextFrame();
-  }
-  await afterNextFrame();
-  await afterNextFrame();
-
-  // Some frame showed the marks of the headings listed so far, before the list was complete.
+  // The strip showed the marks of the headings listed so far before the list was complete.
   expect(
-    frames.some(
-      ({ complete, lowest }) => !complete && lowest >= 0 && lowest < 735,
-    ),
+    lowestAsTheListGrows.some((lowest) => lowest >= 0 && lowest < 735),
   ).toBe(true);
   expect(marks()).toHaveLength(736);
   expect(marks().at(-1)).toEqual({ kind: "h2", top: 735 });
